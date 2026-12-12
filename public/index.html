@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LDAP Manager</title>
-  <link rel="stylesheet" href="css/base.css?v=7">
-  <script type="module" src="js/app.js?v=7"></script>
+  <link rel="stylesheet" href="css/base.css?v=8">
+  <script type="module" src="js/app.js?v=8"></script>
 </head>
 <body>
   <wc-login id="login"></wc-login>
@@ -53,6 +53,11 @@
       <button id="pw-save" class="pw-save">Сохранить</button>
       <span id="pw-status" class="pw-status"></span>
     </div>
+  </dialog>
+  <dialog id="dlg-error">
+    <div class="dlg-head"><b>Ошибка</b><button class="dlg-x" title="Закрыть (Esc)">✕</button></div>
+    <div class="dlg-body"><p id="err-text" class="pw-dn"></p></div>
+    <div class="dlg-foot"><form method="dialog"><button class="pw-save">OK</button></form></div>
   </dialog>
 </body>
 </html>

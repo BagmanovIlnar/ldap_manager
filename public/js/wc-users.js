@@ -1,8 +1,10 @@
-import { api, isAd } from './api.js?v=7';
+import { api, isAd } from './api.js?v=8';
 
 // плоский список ВСЕХ пользователей каталога (objectClass=user без computer):
 // виден сразу после входа, без раскрытия узлов дерева; поиск по подстроке
 const UAC_BLOCKED = 0x2;
+// встроенные учётные записи: Samba их не удаляет (LDAP 80), блокировать Administrator — риск остаться без админа
+const SYSTEM = /^(administrator|guest|krbtgt)$/i;
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 class WcUsers extends HTMLElement {
@@ -26,6 +28,7 @@ class WcUsers extends HTMLElement {
         button { font: inherit; cursor: pointer; border: 1px solid var(--border, #d8dee6); border-radius: 6px; padding: 5px 10px; background: var(--panel, #fff); color: inherit; white-space: nowrap; }
         button.primary { background: var(--accent, #2563eb); border-color: var(--accent, #2563eb); color: #fff; font-weight: 600; }
         button.danger { color: var(--danger, #c0392b); }
+        button:disabled { opacity: .45; cursor: not-allowed; }
         td.act { text-align: right; white-space: nowrap; }
         td.act button + button { margin-left: 6px; }
         .st { font-size: 13px; color: var(--muted, #6b7686); margin-left: auto; }
@@ -112,6 +115,7 @@ class WcUsers extends HTMLElement {
       b('✏️', () => this._emit('wc-edit', e.dn));
       b(blocked ? 'Разблокировать' : 'Блокировать', () => this._patch(e.dn, 'userAccountControl', String(blocked ? uac & ~UAC_BLOCKED : uac | UAC_BLOCKED)));
       b('🗑', () => this._del(e.dn), 'danger');
+      if (SYSTEM.test(login(e))) for (const x of act.querySelectorAll('button')) if (x.textContent !== '✏️') { x.disabled = true; x.title = 'Системная учётная запись: удаление и блокировка запрещены'; }
       tr.append(act);
       tr.onclick = () => this._emit('wc-edit', e.dn);
       rows.append(tr);

@@ -15,6 +15,18 @@ export const getCreds = () => {
 export const setCreds = (c) =>
   c ? sessionStorage.setItem(KEY, JSON.stringify(c)) : sessionStorage.removeItem(KEY);
 
+// типовые отказы Samba → человеческий текст (остальное показываем как есть)
+const EXPLAIN = [
+  [/^LDAP 80: error in module samldb.*LDB_DELETE/, 'Samba не разрешает удалять системные учётные записи (Administrator, Guest, krbtgt).'],
+];
+
+// любая ошибка API → модальное окно с текстом; OK (или Esc) закрывает
+export function showError(msg) {
+  for (const [re, text] of EXPLAIN) if (re.test(msg)) msg = text;
+  document.getElementById('err-text').textContent = msg;
+  if (!document.getElementById('dlg-error').open) document.getElementById('dlg-error').showModal();
+}
+
 // btoa не умеет юникод (пароли бывают кириллицей) — кодируем через TextEncoder
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 
@@ -31,6 +43,6 @@ export async function api(path, { method = 'GET', body } = {}) {
   // 204 No Content / пустое тело → null (иначе r.json() падает на пустом ответе)
   const text = await r.text();
   const data = text && r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text || null;
-  if (!r.ok) throw new Error((data && data.error) || r.statusText);
+  if (!r.ok) { const msg = (data && data.error) || r.statusText; showError(msg); throw Object.assign(new Error(msg), { status: r.status }); }
   return data;
 }

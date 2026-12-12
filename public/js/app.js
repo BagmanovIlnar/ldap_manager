@@ -1,11 +1,11 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=11';
-import { USER_PRESET } from './wc-entry.js?v=11';
-import './wc-login.js?v=11';
-import './wc-grid.js?v=11';
-import './wc-users.js?v=11';
-import './wc-entry.js?v=11';
-import './wc-group.js?v=11';
-import './wc-memberof.js?v=11';
+import { api, getCreds, setCreds, isAd } from './api.js?v=12';
+import { USER_PRESET } from './wc-entry.js?v=12';
+import './wc-login.js?v=12';
+import './wc-grid.js?v=12';
+import './wc-users.js?v=12';
+import './wc-entry.js?v=12';
+import './wc-group.js?v=12';
+import './wc-memberof.js?v=12';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
@@ -244,7 +244,8 @@ $('pw-save').onclick = async () => {
 
 // обновить грид после изменений; при удалении — закрыть диалоги и очистить панели
 document.addEventListener('wc-changed', (e) => {
-  if (e.detail?.op === 'create') revealEntry(e.detail.dn); else { grid.reload(); users.load(); }
+  grid.reload(); // дерево перечитывается всегда: созданная, переименованная и перемещённая запись должна быть в нём видна
+  if (e.detail?.op === 'create') revealEntry(e.detail.dn); else users.load();
   if (dlgCreate.open) dlgCreate.close();
   if (e.detail?.op === 'delete') {
     entry.clear();

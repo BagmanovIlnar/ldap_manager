@@ -1,11 +1,11 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=12';
-import { USER_PRESET } from './wc-entry.js?v=12';
-import './wc-login.js?v=12';
-import './wc-grid.js?v=12';
-import './wc-users.js?v=12';
-import './wc-entry.js?v=12';
-import './wc-group.js?v=12';
-import './wc-memberof.js?v=12';
+import { api, getCreds, setCreds, isAd } from './api.js?v=13';
+import { USER_PRESET } from './wc-entry.js?v=13';
+import './wc-login.js?v=13';
+import './wc-grid.js?v=13';
+import './wc-users.js?v=13';
+import './wc-entry.js?v=13';
+import './wc-group.js?v=13';
+import './wc-memberof.js?v=13';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
@@ -218,7 +218,8 @@ $('move-ok').onclick = async () => {
     });
     dlgMove.close();
     dlgEntry.close();
-    revealEntry(r.dn); // показать запись на новом месте: пользователь — в списке, остальное — в дереве
+    // показать запись на новом месте (пользователь — в списке, остальное — в дереве) и перечитать дерево
+    document.dispatchEvent(new CustomEvent('wc-changed', { detail: { dn: r.dn, op: 'create' } }));
   } catch (ex) {
     st.className = 'pw-status bad';
     st.textContent = '✖ ' + ex.message; // текст ошибки уже открыт в модальном окне

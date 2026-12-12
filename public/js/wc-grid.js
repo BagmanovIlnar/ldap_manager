@@ -85,7 +85,9 @@ class WcGrid extends HTMLElement {
   reveal(dn) {
     this._expanded.add(dn.slice(dn.indexOf(',') + 1));
     this._sel = dn;
-    return this.reload();
+    return this.reload().then(() =>
+      [...this.shadowRoot.querySelectorAll('tr')].find((t) => t.dataset.dn === dn)
+        ?.scrollIntoView({ block: 'center' }));
   }
 
   async _rowsFor(dn, depth, container) {
@@ -122,7 +124,8 @@ class WcGrid extends HTMLElement {
 
     tr.append(tdName, tdCls);
 
-    tr.onclick = () => this._select(dn, tr);
+    // клик по строке = выделить И раскрыть: дети узла видны сразу, а не только по «+»
+    tr.onclick = () => { this._select(dn, tr); if (!this._expanded.has(dn)) this._toggle(dn, tr, depth); };
     caret.onclick = (e) => { e.stopPropagation(); this._toggle(dn, tr, depth); };
     return tr;
   }

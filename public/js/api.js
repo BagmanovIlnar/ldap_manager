@@ -2,9 +2,11 @@
 const KEY = 'ldap_auth';
 
 // AD-каталог (Samba/Microsoft): userPassword там не пароль входа — UI прячет поля пароля
-export const isAd = api('/api/search?base=&scope=base&attrs=vendorName')
+// лениво и один раз: первый вызов идёт уже с кредами (после входа), при импорте их ещё нет
+let ad;
+export const isAd = () => (ad ??= api('/api/search?base=&scope=base&attrs=vendorName')
   .then((r) => /samba|microsoft|active directory/i.test((r[0]?.attrs?.vendorName || []).join(' ')))
-  .catch(() => false);
+  .catch(() => false));
 
 export const getCreds = () => {
   try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; }

@@ -1,4 +1,4 @@
-import { api } from './api.js?v=5';
+import { api } from './api.js?v=6';
 
 // управление составом группы (groupOfNames/groupOfUniqueNames → member/uniqueMember,
 // posixGroup → memberUid, AD `group` → member + тип из groupType).

@@ -1,9 +1,9 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=5';
-import './wc-login.js?v=5';
-import './wc-grid.js?v=5';
-import './wc-entry.js?v=5';
+import { api, getCreds, setCreds, isAd } from './api.js?v=6';
+import './wc-login.js?v=6';
+import './wc-grid.js?v=6';
+import './wc-entry.js?v=6';
 import './wc-group.js?v=6';
-import './wc-memberof.js?v=5';
+import './wc-memberof.js?v=6';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
@@ -164,14 +164,15 @@ $('create').onclick = async () => {
     st.textContent = '✓ создано';
   } catch (ex) {
     st.className = 'pw-status bad';
-    st.textContent = '✖ ' + ex.message;
+    st.textContent = '✖ ' + ex.message + (/already exists/i.test(ex.message) ? ' — существующая запись выделена в списке' : '');
+    if (ex.dn) grid.reveal(ex.dn);
   }
 };
 
 $('pw-save').onclick = async () => {
   const st = $('pw-status');
   try {
-    if (await isAd) throw new Error('AD: пароль меняется samba-tool user setpassword (make user-pass)');
+    if (await isAd()) throw new Error('AD: пароль меняется samba-tool user setpassword (make user-pass)');
     await api(`/api/password?dn=${encodeURIComponent(pwTarget)}`, {
       method: 'PUT',
       body: JSON.stringify({ password: $('newpw').value }),

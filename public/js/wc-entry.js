@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=5';
+import { api, isAd } from './api.js?v=6';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 // один и тот же редактор атрибутов: блоки [имя │ значения…][+ ещё значение снизу]
@@ -129,7 +129,7 @@ class WcEntry extends HTMLElement {
   // пресеты AD-групп: только на каталоге с AD-схемой (rootDSE vendorName);
   // на OpenLDAP vendorName не совпадёт → кнопок не будет
   async _adPresets() {
-    if (!(await isAd)) return;
+    if (!(await isAd())) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
     // AD: userPassword не становится паролем входа (Samba хранит его plaintext) — поле выключено
     const pw = $('pw');
@@ -251,7 +251,12 @@ class WcEntry extends HTMLElement {
     }
     const pw = $('pw').value;
     if (pw) attrs.userPassword = [pw];
-    await api('/api/entry', { method: 'POST', body: JSON.stringify({ dn, attrs }) });
+    try {
+      await api('/api/entry', { method: 'POST', body: JSON.stringify({ dn, attrs }) });
+    } catch (ex) {
+      ex.dn = dn; // «already exists» → app покажет существующую запись в списке
+      throw ex;
+    }
     this.dispatchEvent(new CustomEvent('wc-changed', {
       detail: { dn, op: 'create' }, bubbles: true, composed: true,
     }));

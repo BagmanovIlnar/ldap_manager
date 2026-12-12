@@ -1,20 +1,22 @@
-import { api } from './api.js';
+import { api } from './api.js?v=9';
 
-const childrenUrl = (dn) =>
-  `/api/search?base=${encodeURIComponent(dn)}&scope=one&filter=${encodeURIComponent('(objectClass=*)')}&attrs=dn,objectClass`;
+const lc = (dn) => dn.toLowerCase();
+const parentOf = (dn) => { const i = dn.indexOf(','); return i < 0 ? '' : dn.slice(i + 1); }; // '' у самой верхней записи
 
-// иерархический грид каталога: ленивое раскрытие, ПКМ → контекстное меню
+// дерево каталога: весь каталог одним запросом, всё раскрыто сразу; «+/−» сворачивает; ПКМ → контекстное меню
 class WcGrid extends HTMLElement {
   constructor() {
     super();
     this._base = null;
-    this._expanded = new Set();
+    this._kids = new Map();      // родитель (lower case) → [записи]
+    this._n = new Map();         // родитель → размер поддерева
+    this._collapsed = new Set(); // свёрнутые узлы; по умолчанию раскрыто всё
     this._sel = null;
     this._menuDn = null;
     this.attachShadow({ mode: 'open' }).innerHTML = `
       <style>
-        :host { display: block; overflow: auto; }
-        :host([hidden]) { display: none; } background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6); border-radius: 8px; }
+        :host { display: block; overflow: auto; background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6); border-radius: 8px; }
+        :host([hidden]) { display: none; }
         table { width: 100%; border-collapse: collapse; }
         th {
           text-align: left; font-size: 12px; color: var(--muted, #6b7686);
@@ -57,47 +59,58 @@ class WcGrid extends HTMLElement {
 
   set baseDn(v) {
     this._base = v;
-    this._expanded = new Set([v]); // корень раскрыт сразу
+    this._collapsed = new Set();
     this.reload();
   }
 
-  // полная перезагрузка с сохранением раскрытых узлов и выделения
-  // корневая запись базы — всегда первая строка (меню доступно даже в пустом каталоге)
+  // перечитать каталог целиком; свёрнутое и выделение сохраняются, корневая запись — первая строка
   async reload() {
     const err = this.shadowRoot.getElementById('err');
     const rows = this.shadowRoot.getElementById('rows');
     err.hidden = true;
     rows.innerHTML = '';
     try {
-      const base = await api('/api/entry?dn=' + encodeURIComponent(this._base));
-      rows.append(this._row(base.dn, base.attrs.objectClass || [], 0));
-      if (this._expanded.has(this._base)) await this._rowsFor(this._base, 1, rows);
-      if (this._sel) {
-        [...rows.querySelectorAll('tr')].find((t) => t.dataset.dn === this._sel)
-          ?.classList.add('sel');
+      const list = await api(`/api/search?base=${encodeURIComponent(this._base)}&scope=sub&filter=${encodeURIComponent('(objectClass=*)')}&attrs=dn,objectClass`);
+      this._kids = new Map();
+      this._n = new Map();
+      for (const e of list) {
+        const p = lc(parentOf(e.dn));
+        if (!this._kids.has(p)) this._kids.set(p, []);
+        this._kids.get(p).push(e);
       }
+      // мелкие ветки выше крупных: CN=Users с людьми не тонет в CN=System
+      const size = (dn) => {
+        if (!this._n.has(dn)) this._n.set(dn, (this._kids.get(dn) || []).reduce((s, e) => s + 1 + size(lc(e.dn)), 0));
+        return this._n.get(dn);
+      };
+      for (const kids of this._kids.values()) kids.sort((a, b) => size(lc(a.dn)) - size(lc(b.dn)));
+      const root = list.find((e) => lc(e.dn) === lc(this._base)) || await api('/api/entry?dn=' + encodeURIComponent(this._base));
+      rows.append(this._row(root.dn, root.attrs.objectClass || [], 0));
+      this._renderKids(root.dn, 1, rows);
+      if (this._sel) [...rows.querySelectorAll('tr')].find((t) => t.dataset.dn === this._sel)?.classList.add('sel');
     } catch (ex) {
       err.textContent = ex.message;
       err.hidden = false;
     }
   }
 
-  // показать созданную запись: раскрыть родителя, выделить строку, перечитать
+  _renderKids(dn, depth, container) {
+    if (this._collapsed.has(lc(dn))) return;
+    for (const e of this._kids.get(lc(dn)) || []) {
+      const tr = this._row(e.dn, e.attrs.objectClass || [], depth);
+      container.append(tr);
+      this._renderKids(e.dn, depth + 1, container);
+    }
+  }
+
+  // показать запись: раскрыть предков, выделить строку, проскроллить
   reveal(dn) {
-    this._expanded.add(dn.slice(dn.indexOf(',') + 1));
+    for (let p = parentOf(dn); p && lc(p) !== lc(this._base); p = parentOf(p)) this._collapsed.delete(lc(p));
+    this._collapsed.delete(lc(this._base));
     this._sel = dn;
     return this.reload().then(() =>
       [...this.shadowRoot.querySelectorAll('tr')].find((t) => t.dataset.dn === dn)
         ?.scrollIntoView({ block: 'center' }));
-  }
-
-  async _rowsFor(dn, depth, container) {
-    const list = await api(childrenUrl(dn));
-    for (const e of list) {
-      const tr = this._row(e.dn, e.attrs.objectClass || [], depth);
-      container.append(tr);
-      if (this._expanded.has(e.dn)) await this._rowsFor(e.dn, depth + 1, container);
-    }
   }
 
   _row(dn, classes, depth) {
@@ -109,7 +122,7 @@ class WcGrid extends HTMLElement {
     const tdName = document.createElement('td');
     const caret = document.createElement('span');
     caret.className = 'caret';
-    caret.textContent = '+';
+    caret.textContent = this._kids.has(lc(dn)) && !this._collapsed.has(lc(dn)) ? '−' : '+';
     caret.style.marginLeft = depth * 16 + 'px';
     const rdn = document.createElement('span');
     rdn.className = 'rdn';
@@ -125,8 +138,11 @@ class WcGrid extends HTMLElement {
 
     tr.append(tdName, tdCls);
 
-    // клик по строке = выделить И раскрыть: дети узла видны сразу, а не только по «+»
-    tr.onclick = () => { this._select(dn, tr); if (!this._expanded.has(dn)) this._toggle(dn, tr, depth); };
+    // клик по строке — диалог записи (как в списке пользователей); свернуть/развернуть — по «+/−»
+    tr.onclick = () => {
+      this._select(dn, tr);
+      this.dispatchEvent(new CustomEvent('wc-edit', { detail: { dn }, bubbles: true, composed: true }));
+    };
     caret.onclick = (e) => { e.stopPropagation(); this._toggle(dn, tr, depth); };
     return tr;
   }
@@ -140,29 +156,18 @@ class WcGrid extends HTMLElement {
     }));
   }
 
-  async _toggle(dn, tr, depth) {
-    if (this._expanded.has(dn)) {
-      this._expanded.delete(dn);
-      let n = tr.nextElementSibling;
-      while (n && +n.dataset.depth > depth) {
-        const next = n.nextElementSibling;
-        n.remove();
-        n = next;
-      }
+  _toggle(dn, tr, depth) {
+    const k = lc(dn);
+    if (!this._collapsed.has(k)) {
+      this._collapsed.add(k);
+      for (let n = tr.nextElementSibling; n && +n.dataset.depth > depth; n = tr.nextElementSibling) n.remove();
       tr.querySelector('.caret').textContent = '+';
     } else {
-      this._expanded.add(dn);
-      try {
-        const frag = document.createDocumentFragment();
-        await this._rowsFor(dn, depth + 1, frag);
-        tr.after(frag);
-        tr.querySelector('.caret').textContent = '−';
-      } catch (ex) {
-        this._expanded.delete(dn);
-        const err = this.shadowRoot.getElementById('err');
-        err.textContent = ex.message;
-        err.hidden = false;
-      }
+      this._collapsed.delete(k);
+      const frag = document.createDocumentFragment();
+      this._renderKids(dn, depth + 1, frag);
+      tr.after(frag);
+      tr.querySelector('.caret').textContent = '−';
     }
   }
 
@@ -220,7 +225,6 @@ class WcGrid extends HTMLElement {
       if (!confirm(`Удалить ${dn}?`)) return;
       try {
         await api(`/api/entry?dn=${encodeURIComponent(dn)}`, { method: 'DELETE' });
-        this._expanded.delete(dn);
         this.dispatchEvent(new CustomEvent('wc-changed', {
           detail: { dn, op: 'delete' }, bubbles: true, composed: true,
         }));

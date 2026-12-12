@@ -18,6 +18,8 @@ export const setCreds = (c) =>
 // типовые отказы Samba → человеческий текст (остальное показываем как есть)
 const EXPLAIN = [
   [/^LDAP 80: error in module samldb.*LDB_DELETE/, 'Samba не разрешает удалять системные учётные записи (Administrator, Guest, krbtgt).'],
+  [/must use 'rename' operation instead/i, 'Имя записи (DN) меняется только операцией переименования — в редакторе это недоступно.'],
+  [/not permitted to change the structural objectClass|seems to be unrelated to/i, 'Тип записи (objectClass) нельзя изменить после создания — удалите запись и создайте заново.'],
 ];
 
 // любая ошибка API → модальное окно с текстом; OK (или Esc) закрывает

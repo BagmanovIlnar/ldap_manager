@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=9';
+import { api, isAd } from './api.js?v=10';
 
 // плоский список ВСЕХ пользователей каталога (objectClass=user без computer):
 // виден сразу после входа, без раскрытия узлов дерева; поиск по подстроке

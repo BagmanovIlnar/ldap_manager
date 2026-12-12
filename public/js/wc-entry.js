@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=9';
+import { api, isAd } from './api.js?v=10';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -98,7 +98,17 @@ class WcEntry extends HTMLElement {
 
     const blocks = document.createElement('div');
     blocks.className = 'ablocks';
-    for (const [k, vals] of Object.entries(e.attrs)) blocks.append(this._ablock(k, [...vals]));
+    const rdnAttr = e.dn.split(',')[0].split('=')[0].toLowerCase();
+    for (const [k, vals] of Object.entries(e.attrs)) {
+      const b = this._ablock(k, [...vals]);
+      // каталог запрещает менять тип записи после создания, а RDN-атрибут (cn в CN=…) — только операцией rename,
+      // которой в редакторе нет: блок только для чтения, иначе гарантированный отказ сервера
+      if (k.toLowerCase() === 'objectclass' || k.toLowerCase() === rdnAttr) {
+        b.title = 'Только для чтения: тип записи задаётся при создании; имя записи меняется операцией переименования';
+        for (const x of b.querySelectorAll('input, button')) x.disabled = true;
+      }
+      blocks.append(b);
+    }
     body.append(blocks);
 
     const addbar = document.createElement('div');

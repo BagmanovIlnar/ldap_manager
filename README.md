@@ -42,6 +42,7 @@ Pass-through: HTTP Basic (`DN:пароль`) из запроса использ�
 | POST | `/api/entry` | создать `{dn, attrs}` |
 | PATCH | `/api/entry` | изменить `{dn, ops:[{op, attr, values}]}` |
 | DELETE | `/api/entry?dn=` | удалить запись |
+| POST | `/api/move` | переименовать / переместить `{dn, newrdn, new_parent?}` (LDAP ModifyDN); возвращает `{dn}` — новый DN |
 | PUT | `/api/password?dn=` | `userPassword` = `{password}` |
 
 Ошибки LDAP маппятся в HTTP: `noSuchObject→404`, `invalidCredentials→401`,
@@ -52,6 +53,17 @@ Pass-through: HTTP Basic (`DN:пароль`) из запроса использ�
 `public/` — без сборки и зависимостей: native web-components c shadow DOM
 (`wc-login`, `wc-tree`, `wc-entry`, `wc-entry-form`), hash-навигация по DN,
 сессия в `sessionStorage`. Раздаётся тем же бинарем (`ServeDir`).
+
+Вкладки: **Дерево** (весь каталог сразу, раскрытый; `+`/`−` только сворачивает ветку,
+клик по строке — карточка записи), **Пользователи** и **Группы** (все записи каталога одним
+списком независимо от папки, поиск по подстроке, `+ Пользователь` / `+ Группа»), **`+`** —
+свой блок с условием отображения (тип записи + подстрока имени → LDAP-фильтр; хранится в
+`localStorage` браузера). В карточке записи: правка атрибутов, «Имя / папка…» (переименование
+и перемещение). Ошибки сервера показываются модальным окном; для `Administrator`, `Guest`,
+`krbtgt` удаление, блокировка и переименование отключены.
+
+Что означает каждая ветка каталога AD и где что создавать — в README home_server,
+раздел «Дерево каталога: что создано по умолчанию и где что создавать».
 
 ## Группы
 
@@ -67,8 +79,10 @@ Pass-through: HTTP Basic (`DN:пароль`) из запроса использ�
 У AD-групп рядом с заголовком показывается тип из `groupType`:
 `security/distribution · global/domain local/universal`.
 
-- **Создание группы**: в общей форме создания записи — пишете `objectClass`, `cn`
-  (для AD ещё `groupType`: `-2147483646` = security/global, `2` = distribution/global).
+- **Создание группы**: вкладка «Группы» → «+ Группа» (подставляет `objectClass=group`,
+  `groupType=-2147483646` = security/global, `sAMAccountName`; остаётся вписать имя) —
+  или общая форма создания записи: `objectClass`, `cn`, для AD ещё `groupType`
+  (`-2147483646` = security/global, `2` = distribution/global).
   Схему проверяет сервер: на OpenLDAP класс `group` не определён — LDAP вернёт
   objectClassViolation (400), создать нельзя; на Samba AD — создастся.
 - **Смена типа security ↔ distribution**: редактор записи → изменить значение

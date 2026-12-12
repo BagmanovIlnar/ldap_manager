@@ -1,4 +1,7 @@
-import { api } from './api.js?v=14';
+import { api, isAd } from './api.js?v=15';
+
+// системные учётные записи: Samba их не удаляет (LDAP 80), пароль в AD меняется только samba-tool (make user-pass)
+const SYSTEM = /^cn=(administrator|guest|krbtgt),/i;
 
 const lc = (dn) => dn.toLowerCase();
 const parentOf = (dn) => { const i = dn.indexOf(','); return i < 0 ? '' : dn.slice(i + 1); }; // '' у самой верхней записи
@@ -60,6 +63,7 @@ class WcGrid extends HTMLElement {
   set baseDn(v) {
     this._base = v;
     this._collapsed = new Set();
+    isAd().then((a) => { this._isAd = a; });
     this.reload();
   }
 
@@ -182,8 +186,8 @@ class WcGrid extends HTMLElement {
     this.shadowRoot.getElementById('m-add').textContent =
       rootOnly ? '➕ Добавить' : '➕ Добавить под-запись';
     this.shadowRoot.getElementById('m-edit').style.display = rootOnly ? 'none' : 'block';
-    this.shadowRoot.getElementById('m-pw').style.display = rootOnly ? 'none' : 'block';
-    this.shadowRoot.getElementById('m-del').style.display = rootOnly ? 'none' : 'block';
+    this.shadowRoot.getElementById('m-pw').style.display = rootOnly || this._isAd ? 'none' : 'block'; // AD: пароль — только make user-pass
+    this.shadowRoot.getElementById('m-del').style.display = rootOnly || SYSTEM.test(dn || '') ? 'none' : 'block';
     m.style.left = Math.min(x, window.innerWidth - 215) + 'px';
     m.style.top = Math.min(y, window.innerHeight - 130) + 'px';
     m.classList.add('open');

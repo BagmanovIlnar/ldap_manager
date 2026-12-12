@@ -13,7 +13,8 @@ class WcGrid extends HTMLElement {
     this._menuDn = null;
     this.attachShadow({ mode: 'open' }).innerHTML = `
       <style>
-        :host { display: block; overflow: auto; background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6); border-radius: 8px; }
+        :host { display: block; overflow: auto; }
+        :host([hidden]) { display: none; } background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6); border-radius: 8px; }
         table { width: 100%; border-collapse: collapse; }
         th {
           text-align: left; font-size: 12px; color: var(--muted, #6b7686);

@@ -1,6 +1,9 @@
-import { api, isAd } from './api.js?v=6';
+import { api, isAd } from './api.js?v=7';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
+
+// пресет «+ Пользователь» (AD): objectClass и строки атрибутов с готовыми именами — вписать только значения
+export const USER_PRESET = { oc: 'user', attrs: { cn: [''], sAMAccountName: [''], userAccountControl: ['512'], userPrincipalName: [''], sn: [''], givenName: [''], displayName: [''] } };
 // один и тот же редактор атрибутов: блоки [имя │ значения…][+ ещё значение снизу]
 class WcEntry extends HTMLElement {
   constructor() {
@@ -60,12 +63,12 @@ class WcEntry extends HTMLElement {
   }
 
   // создание: DN с запятой — дописать RDN слева
-  openCreate(parentDn) {
+  openCreate(parentDn, preset) {
     this._gen++; // отменить находящийся в полёте load()
     this._mode = 'create';
     this._dn = null;
     this._orig = {};
-    this._renderCreate(parentDn);
+    this._renderCreate(parentDn, preset);
   }
 
   // ---------- загрузка/рендер ----------
@@ -108,7 +111,7 @@ class WcEntry extends HTMLElement {
 
   }
 
-  _renderCreate(parentDn) {
+  _renderCreate(parentDn, preset) {
     const body = this.shadowRoot.getElementById('body');
     body.innerHTML = `
       <label>DN*<input id="ndn" placeholder="uid=vasya,ou=people,dc=example,dc=org"></label>
@@ -123,6 +126,16 @@ class WcEntry extends HTMLElement {
     $('ndn').value = parentDn ? ',' + parentDn : '';
     $('ndn').focus();
     $('ndn').setSelectionRange(0, 0);
+    if (preset) {
+      $('oc').value = preset.oc;
+      const r = $('attrRows');
+      r.innerHTML = '';
+      for (const [k, v] of Object.entries(preset.attrs)) r.append(this._ablock(k, v));
+      // UPN подтягивается за логином: ввёл sAMAccountName → userPrincipalName = логин@домен
+      const rowVal = (k) => [...r.querySelectorAll('.ablock')].find((b) => b.querySelector('.ak').value === k)?.querySelector('.av');
+      const sam = rowVal('sAMAccountName'), upn = rowVal('userPrincipalName');
+      if (sam && upn && preset.upnSuffix) sam.oninput = () => { upn.value = sam.value.trim() + preset.upnSuffix; };
+    }
     this._adPresets();
   }
 

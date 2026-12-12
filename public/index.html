@@ -4,19 +4,21 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LDAP Manager</title>
-  <link rel="stylesheet" href="css/base.css?v=6">
-  <script type="module" src="js/app.js?v=6"></script>
+  <link rel="stylesheet" href="css/base.css?v=7">
+  <script type="module" src="js/app.js?v=7"></script>
 </head>
 <body>
   <wc-login id="login"></wc-login>
   <main id="app" hidden>
     <header>
       <h1>LDAP Manager</h1>
+      <nav id="tabs"><a href="#/" class="on">Пользователи</a><a href="#/tree">Дерево</a></nav>
       <span id="who" title=""></span>
       <button id="logout">Выйти</button>
     </header>
     <div class="layout">
-      <wc-grid id="grid"></wc-grid>
+      <wc-users id="users"></wc-users>
+      <wc-grid id="grid" hidden></wc-grid>
     </div>
   </main>
   <dialog id="dlg-entry">

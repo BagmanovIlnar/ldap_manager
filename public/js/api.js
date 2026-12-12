@@ -28,7 +28,9 @@ export async function api(path, { method = 'GET', body } = {}) {
     location.reload();
     throw new Error('сессия истекла');
   }
-  const data = r.headers.get('content-type')?.includes('json') ? await r.json() : await r.text();
+  // 204 No Content / пустое тело → null (иначе r.json() падает на пустом ответе)
+  const text = await r.text();
+  const data = text && r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text || null;
   if (!r.ok) throw new Error((data && data.error) || r.statusText);
   return data;
 }

@@ -1,18 +1,20 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=6';
-import './wc-login.js?v=6';
-import './wc-grid.js?v=6';
-import './wc-entry.js?v=6';
-import './wc-group.js?v=6';
-import './wc-memberof.js?v=6';
+import { api, getCreds, setCreds, isAd } from './api.js?v=7';
+import { USER_PRESET } from './wc-entry.js?v=7';
+import './wc-login.js?v=7';
+import './wc-grid.js?v=7';
+import './wc-users.js?v=7';
+import './wc-entry.js?v=7';
+import './wc-group.js?v=7';
+import './wc-memberof.js?v=7';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
-      grid = $('grid'), dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
+      grid = $('grid'), users = $('users'), dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
       dlgPassword = $('dlg-password'),
       entry = $('entry'), group = $('group'), memberof = $('memberof'), centry = $('centry');
 
 let me = null;        // WhoAmI после успешного входа
-let gridInit = false; // грид получает base_dn один раз
+let gridInit = false; // грид и список пользователей получают base_dn один раз
 let pwTarget = null;
 let pendingHash = null; // адрес, запрошенный до входа
 
@@ -41,6 +43,7 @@ function applyRoute() {
     return;
   }
   showMain();
+  if (path === '/' || path === '/tree') showView(path === '/tree' ? 'grid' : 'users');
 
   if (path.startsWith('/dn=')) {
     const dn = decodeURIComponent(path.slice(4));
@@ -54,7 +57,9 @@ function applyRoute() {
     return;
   }
   if (path === '/create') {
-    centry.openCreate(q.get('parent') || me.base_dn);
+    // preset=user: форма с готовыми строками атрибутов AD-пользователя (из «+ Пользователь»)
+    centry.openCreate(q.get('parent') || me.base_dn,
+      q.get('preset') === 'user' ? { ...USER_PRESET, upnSuffix: q.get('upn') || '' } : null);
     if (!dlgCreate.open) dlgCreate.showModal();
     return;
   }
@@ -68,7 +73,7 @@ function applyRoute() {
     if (!dlgPassword.open) dlgPassword.showModal();
     return;
   }
-  // '/' — грид без модалок
+  // '/' и '/tree' — без модалок
   [dlgEntry, dlgCreate, dlgPassword].forEach((d) => { if (d.open) d.close(); });
 }
 
@@ -94,8 +99,26 @@ function showMain() {
   $('who').title = me.dn;
   if (!gridInit) {
     grid.baseDn = me.base_dn;
+    users.baseDn = me.base_dn;
     gridInit = true;
   }
+}
+
+// два вида: плоский список всех пользователей (по умолчанию) и дерево каталога
+function showView(v) {
+  users.hidden = v !== 'users';
+  grid.hidden = v !== 'grid';
+  document.querySelectorAll('#tabs a').forEach((a) =>
+    a.classList.toggle('on', a.getAttribute('href') === (v === 'users' ? '#/' : '#/tree')));
+}
+document.querySelectorAll('#tabs a').forEach((a) =>
+  (a.onclick = () => showView(a.getAttribute('href') === '#/' ? 'users' : 'grid')));
+
+// показать запись там, где она видна: пользователь — в списке, остальное — в дереве
+async function revealEntry(dn) {
+  await users.load();
+  if (users.has(dn)) { showView('users'); users.reveal(dn); }
+  else { showView('grid'); grid.reveal(dn); }
 }
 
 // ---------- вход/выход ----------
@@ -131,11 +154,14 @@ $('logout').onclick = () => {
 
 // ---------- действия ----------
 
-// левый клик — выделение внутри грида (wc-select грид обрабатывает сам)
-grid.addEventListener('wc-edit', (e) => { location.hash = '#/dn=' + encodeURIComponent(e.detail.dn); });
+// клик по записи (грид или список пользователей) — диалог записи
+for (const el of [grid, users]) el.addEventListener('wc-edit', (e) => { location.hash = '#/dn=' + encodeURIComponent(e.detail.dn); });
 
-grid.addEventListener('wc-add', (e) => {
-  location.hash = '#/create?parent=' + encodeURIComponent(e.detail.parent);
+// «+ Пользователь» приходит с upnSuffix → пресет формы создания
+for (const el of [grid, users]) el.addEventListener('wc-add', (e) => {
+  const d = e.detail;
+  location.hash = '#/create?parent=' + encodeURIComponent(d.parent)
+    + (d.upnSuffix !== undefined ? '&preset=user&upn=' + encodeURIComponent(d.upnSuffix) : '');
 });
 
 grid.addEventListener('wc-password', (e) => {
@@ -164,8 +190,8 @@ $('create').onclick = async () => {
     st.textContent = '✓ создано';
   } catch (ex) {
     st.className = 'pw-status bad';
-    st.textContent = '✖ ' + ex.message + (/already exists/i.test(ex.message) ? ' — существующая запись выделена в списке' : '');
-    if (ex.dn) grid.reveal(ex.dn);
+    st.textContent = '✖ ' + ex.message + (/already exists/i.test(ex.message) ? ' — существующая запись показана' : '');
+    if (ex.dn) revealEntry(ex.dn);
   }
 };
 
@@ -188,7 +214,7 @@ $('pw-save').onclick = async () => {
 
 // обновить грид после изменений; при удалении — закрыть диалоги и очистить панели
 document.addEventListener('wc-changed', (e) => {
-  if (e.detail?.op === 'create') grid.reveal(e.detail.dn); else grid.reload();
+  if (e.detail?.op === 'create') revealEntry(e.detail.dn); else { grid.reload(); users.load(); }
   if (dlgCreate.open) dlgCreate.close();
   if (e.detail?.op === 'delete') {
     entry.clear();

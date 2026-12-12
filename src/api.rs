@@ -6,7 +6,7 @@ use axum::http::{
 };
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, put};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
@@ -111,6 +111,7 @@ fn creds(headers: &HeaderMap) -> ApiResult<(String, String)> {
         create_entry,
         modify_entry,
         delete_entry,
+        move_entry,
         change_password
     ),
     components(schemas(
@@ -118,6 +119,8 @@ fn creds(headers: &HeaderMap) -> ApiResult<(String, String)> {
         CreateEntry,
         ModifyOp,
         ModifyEntry,
+        MoveEntry,
+        MovedEntry,
         PasswordChange,
         WhoAmI,
         ApiErrorBody
@@ -163,6 +166,7 @@ pub fn build_router(cfg: Config) -> Router {
                 .patch(modify_entry)
                 .delete(delete_entry),
         )
+        .route("/api/move", post(move_entry))
         .route("/api/password", put(change_password))
         .with_state(state)
         .fallback_service(ServeDir::new(&cfg.public_dir))
@@ -393,6 +397,54 @@ async fn delete_entry(
     })
     .await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    post,
+    path = "/api/move",
+    request_body(content = MoveEntry),
+    security(("basic_auth" = [])),
+    responses(
+        (status = 200, body = MovedEntry),
+        (status = 400, body = ApiErrorBody),
+        (status = 401, body = ApiErrorBody),
+        (status = 404, body = ApiErrorBody),
+        (status = 502, body = ApiErrorBody)
+    )
+)]
+/// Переименовать (новый RDN) и/или переместить (новый родительский DN); возвращает новый DN.
+/// Samba требует удалять старый RDN (delete_old_rdn = true), иначе «Old RDN must be deleted».
+async fn move_entry(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(body): Json<MoveEntry>,
+) -> ApiResult<Json<MovedEntry>> {
+    let (dn, pass) = creds(&headers)?;
+    let rdn = body.newrdn.trim().to_string();
+    let new_parent = body
+        .new_parent
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+    if body.dn.is_empty() || !rdn.contains('=') || rdn.contains(',') {
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "нужны dn и newrdn вида CN=имя (RDN, без запятых)",
+        ));
+    }
+    let parent = new_parent.clone().unwrap_or_else(|| {
+        body.dn
+            .split_once(',')
+            .map_or_else(String::new, |(_, p)| p.to_string())
+    });
+    let new_dn = format!("{rdn},{parent}");
+    let target = body.dn;
+    with_ldap(app.cfg.ldap_url.clone(), &dn, &pass, move |conn| {
+        conn.modifydn(&target, &rdn, true, new_parent.as_deref())?
+            .success()
+            .map(|_| ())
+    })
+    .await?;
+    Ok(Json(MovedEntry { dn: new_dn }))
 }
 
 #[utoipa::path(

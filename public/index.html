@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LDAP Manager</title>
-  <link rel="stylesheet" href="css/base.css?v=10">
-  <script type="module" src="js/app.js?v=10"></script>
+  <link rel="stylesheet" href="css/base.css?v=11">
+  <script type="module" src="js/app.js?v=11"></script>
 </head>
 <body>
   <wc-login id="login"></wc-login>
@@ -29,6 +29,7 @@
       <wc-memberof id="memberof"></wc-memberof>
     </div>
     <div class="dlg-foot">
+      <button id="entry-move" class="pw-btn">✎ Имя / папка…</button>
       <button id="entry-save" class="pw-save">💾 Сохранить</button>
       <span id="entry-status" class="pw-status"></span>
     </div>
@@ -52,6 +53,19 @@
     <div class="dlg-foot">
       <button id="pw-save" class="pw-save">Сохранить</button>
       <span id="pw-status" class="pw-status"></span>
+    </div>
+  </dialog>
+  <dialog id="dlg-move">
+    <div class="dlg-head"><b>Переименовать / переместить</b><button class="dlg-x" title="Закрыть (Esc)">✕</button></div>
+    <div class="dlg-body">
+      <p id="move-dn" class="pw-dn"></p>
+      <label>Новое имя записи (RDN)<input id="move-rdn" placeholder="CN=Новое имя"></label>
+      <label>Папка, где лежит запись (родительский DN)<input id="move-parent" placeholder="CN=Users,DC=home,DC=arpa"></label>
+      <p class="pw-dn">Логин (sAMAccountName) при этом не меняется — его правьте в атрибутах записи.</p>
+    </div>
+    <div class="dlg-foot">
+      <button id="move-ok" class="pw-save">Применить</button>
+      <span id="move-status" class="pw-status"></span>
     </div>
   </dialog>
   <dialog id="dlg-error">

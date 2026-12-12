@@ -1,16 +1,16 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=10';
-import { USER_PRESET } from './wc-entry.js?v=10';
-import './wc-login.js?v=10';
-import './wc-grid.js?v=10';
-import './wc-users.js?v=10';
-import './wc-entry.js?v=10';
-import './wc-group.js?v=10';
-import './wc-memberof.js?v=10';
+import { api, getCreds, setCreds, isAd } from './api.js?v=11';
+import { USER_PRESET } from './wc-entry.js?v=11';
+import './wc-login.js?v=11';
+import './wc-grid.js?v=11';
+import './wc-users.js?v=11';
+import './wc-entry.js?v=11';
+import './wc-group.js?v=11';
+import './wc-memberof.js?v=11';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
       grid = $('grid'), users = $('users'), dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
-      dlgPassword = $('dlg-password'),
+      dlgPassword = $('dlg-password'), dlgMove = $('dlg-move'),
       entry = $('entry'), group = $('group'), memberof = $('memberof'), centry = $('centry');
 
 let me = null;        // WhoAmI после успешного входа
@@ -53,6 +53,10 @@ function applyRoute() {
       group.currentDn = dn;
       memberof.currentDn = dn;
     }
+    // системные учётные записи Samba переименовывает и перемещает без возражений — блокируем, чтобы не сломать домен
+    const sys = /^cn=(administrator|guest|krbtgt),/i.test(dn);
+    $('entry-move').disabled = sys;
+    $('entry-move').title = sys ? 'Системная учётная запись: переименование и перемещение запрещены' : 'Переименовать или переместить запись';
     if (!dlgEntry.open) dlgEntry.showModal();
     return;
   }
@@ -74,7 +78,7 @@ function applyRoute() {
     return;
   }
   // '/' и '/tree' — без модалок
-  [dlgEntry, dlgCreate, dlgPassword].forEach((d) => { if (d.open) d.close(); });
+  [dlgEntry, dlgCreate, dlgPassword, dlgMove].forEach((d) => { if (d.open) d.close(); });
 }
 
 // ✕/Esc закрывают модалку нативно — синхронизируем адрес
@@ -192,6 +196,32 @@ $('create').onclick = async () => {
     st.className = 'pw-status bad';
     st.textContent = '✖ ' + ex.message + (/already exists/i.test(ex.message) ? ' — существующая запись показана' : '');
     if (ex.dn) revealEntry(ex.dn);
+  }
+};
+
+// переименовать / переместить: одна операция ModifyDN (RDN и/или родительский DN)
+$('entry-move').onclick = () => {
+  const dn = entry._dn, i = dn.indexOf(',');
+  $('move-dn').textContent = dn;
+  $('move-rdn').value = dn.slice(0, i);
+  $('move-parent').value = dn.slice(i + 1);
+  $('move-status').textContent = '';
+  if (!dlgMove.open) dlgMove.showModal();
+};
+
+$('move-ok').onclick = async () => {
+  const st = $('move-status');
+  try {
+    const r = await api('/api/move', {
+      method: 'POST',
+      body: JSON.stringify({ dn: entry._dn, newrdn: $('move-rdn').value.trim(), new_parent: $('move-parent').value.trim() || null }),
+    });
+    dlgMove.close();
+    dlgEntry.close();
+    revealEntry(r.dn); // показать запись на новом месте: пользователь — в списке, остальное — в дереве
+  } catch (ex) {
+    st.className = 'pw-status bad';
+    st.textContent = '✖ ' + ex.message; // текст ошибки уже открыт в модальном окне
   }
 };
 

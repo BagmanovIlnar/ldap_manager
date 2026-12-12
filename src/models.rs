@@ -35,6 +35,19 @@ pub struct ModifyEntry {
     pub ops: Vec<ModifyOp>,
 }
 
+/// Переименование / перемещение (LDAP ModifyDN): новый RDN и/или новый родительский DN
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct MoveEntry {
+    pub dn: String,
+    pub newrdn: String,
+    pub new_parent: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MovedEntry {
+    pub dn: String,
+}
+
 /// Смена пароля
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct PasswordChange {

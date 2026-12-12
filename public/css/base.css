@@ -60,6 +60,11 @@ dialog input {
   background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px;
 }
 .pw-save:hover { filter: brightness(1.1); }
+.pw-btn {
+  font: inherit; cursor: pointer;
+  background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px;
+}
+button:disabled { opacity: .45; cursor: not-allowed; }
 .pw-status { font-size: 13px; color: var(--muted); }
 .pw-status.ok { color: var(--ok); }
 .pw-status.bad { color: var(--danger); }

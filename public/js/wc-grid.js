@@ -1,4 +1,4 @@
-import { api } from './api.js?v=10';
+import { api } from './api.js?v=11';
 
 const lc = (dn) => dn.toLowerCase();
 const parentOf = (dn) => { const i = dn.indexOf(','); return i < 0 ? '' : dn.slice(i + 1); }; // '' у самой верхней записи

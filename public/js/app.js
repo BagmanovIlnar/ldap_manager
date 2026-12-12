@@ -1,6 +1,6 @@
-import { api, getCreds, setCreds } from './api.js?v=4';
-import './wc-login.js?v=4';
-import './wc-grid.js?v=4';
+import { api, getCreds, setCreds, isAd } from './api.js?v=5';
+import './wc-login.js?v=5';
+import './wc-grid.js?v=5';
 import './wc-entry.js?v=5';
 import './wc-group.js?v=6';
 import './wc-memberof.js?v=5';
@@ -171,6 +171,7 @@ $('create').onclick = async () => {
 $('pw-save').onclick = async () => {
   const st = $('pw-status');
   try {
+    if (await isAd) throw new Error('AD: пароль меняется samba-tool user setpassword (make user-pass)');
     await api(`/api/password?dn=${encodeURIComponent(pwTarget)}`, {
       method: 'PUT',
       body: JSON.stringify({ password: $('newpw').value }),
@@ -186,7 +187,7 @@ $('pw-save').onclick = async () => {
 
 // обновить грид после изменений; при удалении — закрыть диалоги и очистить панели
 document.addEventListener('wc-changed', (e) => {
-  grid.reload();
+  if (e.detail?.op === 'create') grid.reveal(e.detail.dn); else grid.reload();
   if (dlgCreate.open) dlgCreate.close();
   if (e.detail?.op === 'delete') {
     entry.clear();

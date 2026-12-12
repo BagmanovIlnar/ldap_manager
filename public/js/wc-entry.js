@@ -1,4 +1,4 @@
-import { api } from './api.js?v=4';
+import { api, isAd } from './api.js?v=5';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 // один и тот же редактор атрибутов: блоки [имя │ значения…][+ ещё значение снизу]
@@ -129,13 +129,12 @@ class WcEntry extends HTMLElement {
   // пресеты AD-групп: только на каталоге с AD-схемой (rootDSE vendorName);
   // на OpenLDAP vendorName не совпадёт → кнопок не будет
   async _adPresets() {
-    let vendor = '';
-    try {
-      const rs = await api('/api/search?base=&scope=base&attrs=vendorName');
-      vendor = (rs[0]?.attrs?.vendorName || []).join(' ');
-    } catch { return; }
-    if (!/samba|microsoft|active directory/i.test(vendor)) return;
+    if (!(await isAd)) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
+    // AD: userPassword не становится паролем входа (Samba хранит его plaintext) — поле выключено
+    const pw = $('pw');
+    pw.disabled = true;
+    pw.closest('label').firstChild.textContent = 'Пароль — в AD только samba-tool user setpassword (make user-pass); поле отключено: ';
     const bar = document.createElement('div');
     bar.className = 'bar';
     for (const [title, groupType] of [['+ AD-группа (security)', '-2147483646'], ['+ AD-группа (рассылка)', '2']]) {

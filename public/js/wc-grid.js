@@ -81,6 +81,13 @@ class WcGrid extends HTMLElement {
     }
   }
 
+  // показать созданную запись: раскрыть родителя, выделить строку, перечитать
+  reveal(dn) {
+    this._expanded.add(dn.slice(dn.indexOf(',') + 1));
+    this._sel = dn;
+    return this.reload();
+  }
+
   async _rowsFor(dn, depth, container) {
     const list = await api(childrenUrl(dn));
     for (const e of list) {

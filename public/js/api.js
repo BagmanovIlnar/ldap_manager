@@ -1,6 +1,11 @@
 // HTTP-клиент: HTTP Basic из sessionStorage, LDAP-ошибки сервера → Error(message)
 const KEY = 'ldap_auth';
 
+// AD-каталог (Samba/Microsoft): userPassword там не пароль входа — UI прячет поля пароля
+export const isAd = api('/api/search?base=&scope=base&attrs=vendorName')
+  .then((r) => /samba|microsoft|active directory/i.test((r[0]?.attrs?.vendorName || []).join(' ')))
+  .catch(() => false);
+
 export const getCreds = () => {
   try { return JSON.parse(sessionStorage.getItem(KEY)); } catch { return null; }
 };

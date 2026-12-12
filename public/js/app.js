@@ -1,22 +1,24 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=13';
-import { USER_PRESET } from './wc-entry.js?v=13';
-import './wc-login.js?v=13';
-import './wc-grid.js?v=13';
-import './wc-users.js?v=13';
-import './wc-entry.js?v=13';
-import './wc-group.js?v=13';
-import './wc-memberof.js?v=13';
+import { api, getCreds, setCreds, isAd } from './api.js?v=14';
+import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=14';
+import './wc-login.js?v=14';
+import './wc-grid.js?v=14';
+import './wc-list.js?v=14';
+import './wc-entry.js?v=14';
+import './wc-group.js?v=14';
+import './wc-memberof.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
-      grid = $('grid'), users = $('users'), dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
-      dlgPassword = $('dlg-password'), dlgMove = $('dlg-move'),
+      grid = $('grid'), users = $('users'), groups = $('groups'), tabs = $('tabs'), addTab = $('add-tab'), layout = document.querySelector('.layout'),
+      dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
+      dlgPassword = $('dlg-password'), dlgMove = $('dlg-move'), dlgBlock = $('dlg-block'),
       entry = $('entry'), group = $('group'), memberof = $('memberof'), centry = $('centry');
 
 let me = null;        // WhoAmI после успешного входа
 let gridInit = false; // грид и список пользователей получают base_dn один раз
 let pwTarget = null;
 let pendingHash = null; // адрес, запрошенный до входа
+let lastView = '/tree'; // вкладка, к которой возвращаться после закрытия диалога
 
 // ---------- маршруты: #/login • #/ • #/dn=… • #/create?parent=… • #/password?dn=… ----------
 
@@ -43,7 +45,10 @@ function applyRoute() {
     return;
   }
   showMain();
-  if (path === '/' || path === '/tree') showView(path === '/tree' ? 'grid' : 'users');
+  if (path === '/' || path === '/tree' || path === '/users' || path === '/groups' || path.startsWith('/b=')) {
+    lastView = path === '/' ? '/tree' : path;
+    showView(lastView);
+  }
 
   if (path.startsWith('/dn=')) {
     const dn = decodeURIComponent(path.slice(4));
@@ -62,8 +67,9 @@ function applyRoute() {
   }
   if (path === '/create') {
     // preset=user: форма с готовыми строками атрибутов AD-пользователя (из «+ Пользователь»)
+    const preset = q.get('preset');
     centry.openCreate(q.get('parent') || me.base_dn,
-      q.get('preset') === 'user' ? { ...USER_PRESET, upnSuffix: q.get('upn') || '' } : null);
+      preset === 'user' ? { ...USER_PRESET, upnSuffix: q.get('upn') || '' } : preset === 'group' ? GROUP_PRESET : null);
     if (!dlgCreate.open) dlgCreate.showModal();
     return;
   }
@@ -85,7 +91,7 @@ function applyRoute() {
 [dlgEntry, dlgCreate, dlgPassword].forEach((d) => d.addEventListener('close', () => {
   const h = location.hash;
   if (h.startsWith('#/dn=') || h.startsWith('#/create') || h.startsWith('#/password')) {
-    history.replaceState(null, '', '#/'); // без location.replace: он создаёт отложенную навигацию → гонки
+    history.replaceState(null, '', '#' + lastView); // без location.replace: он создаёт отложенную навигацию → гонки
   }
 }));
 
@@ -102,27 +108,28 @@ function showMain() {
   $('who').textContent = me.dn;
   $('who').title = me.dn;
   if (!gridInit) {
+    renderTabs(); // пользовательские блоки меню (их списки получают base_dn внутри)
+    users.baseDn = groups.baseDn = me.base_dn;
     grid.baseDn = me.base_dn;
-    users.baseDn = me.base_dn;
     gridInit = true;
   }
 }
 
-// два вида: плоский список всех пользователей (по умолчанию) и дерево каталога
-function showView(v) {
-  users.hidden = v !== 'users';
-  grid.hidden = v !== 'grid';
-  document.querySelectorAll('#tabs a').forEach((a) =>
-    a.classList.toggle('on', a.getAttribute('href') === (v === 'users' ? '#/' : '#/tree')));
+// виды (адрес → что показано): /tree — дерево каталога, /users — все пользователи, /groups — все группы, /b=имя — пользовательский блок
+function showView(path) {
+  const el = path === '/tree' ? grid : path === '/users' ? users : path === '/groups' ? groups
+    : customLists().find((l) => l.dataset.name === decodeURIComponent(path.slice(3))) || grid;
+  for (const x of [users, groups, grid, ...customLists()]) x.hidden = x !== el;
+  const href = '#' + (el === grid ? '/tree' : path);
+  document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === href));
 }
-document.querySelectorAll('#tabs a').forEach((a) =>
-  (a.onclick = () => showView(a.getAttribute('href') === '#/' ? 'users' : 'grid')));
 
-// показать запись там, где она видна: пользователь — в списке, остальное — в дереве
-async function revealEntry(dn) {
-  await users.load();
-  if (users.has(dn)) { showView('users'); users.reveal(dn); }
-  else { showView('grid'); grid.reveal(dn); }
+// показать запись там, где она видна: пользователь — в списке пользователей, группа — в списке групп, остальное — в дереве
+async function revealEntry(dn, loaded) {
+  await Promise.all(loaded || [users.load(), groups.load()]);
+  if (users.has(dn)) { showView('/users'); users.reveal(dn); }
+  else if (groups.has(dn)) { showView('/groups'); groups.reveal(dn); }
+  else { showView('/tree'); grid.reveal(dn); }
 }
 
 // ---------- вход/выход ----------
@@ -158,14 +165,14 @@ $('logout').onclick = () => {
 
 // ---------- действия ----------
 
-// клик по записи (грид или список пользователей) — диалог записи
-for (const el of [grid, users]) el.addEventListener('wc-edit', (e) => { location.hash = '#/dn=' + encodeURIComponent(e.detail.dn); });
+// клик по записи (дерево или любой список) — диалог записи; события составные, доходят до document
+document.addEventListener('wc-edit', (e) => { location.hash = '#/dn=' + encodeURIComponent(e.detail.dn); });
 
-// «+ Пользователь» приходит с upnSuffix → пресет формы создания
-for (const el of [grid, users]) el.addEventListener('wc-add', (e) => {
+// «+ Пользователь» / «+ Группа» — форма создания с пресетом; в дереве — пустая форма
+document.addEventListener('wc-add', (e) => {
   const d = e.detail;
   location.hash = '#/create?parent=' + encodeURIComponent(d.parent)
-    + (d.upnSuffix !== undefined ? '&preset=user&upn=' + encodeURIComponent(d.upnSuffix) : '');
+    + (d.preset ? '&preset=' + d.preset + (d.preset === 'user' ? '&upn=' + encodeURIComponent(d.upnSuffix) : '') : '');
 });
 
 grid.addEventListener('wc-password', (e) => {
@@ -245,15 +252,17 @@ $('pw-save').onclick = async () => {
 
 // обновить грид после изменений; при удалении — закрыть диалоги и очистить панели
 document.addEventListener('wc-changed', (e) => {
+  const { dn, op } = e.detail || {};
   grid.reload(); // дерево перечитывается всегда: созданная, переименованная и перемещённая запись должна быть в нём видна
-  if (e.detail?.op === 'create') revealEntry(e.detail.dn); else users.load();
+  const loaded = allLists().map((l) => l.load()); // и все плоские списки
+  if (op === 'create') revealEntry(dn, loaded);
   if (dlgCreate.open) dlgCreate.close();
-  if (e.detail?.op === 'delete') {
+  if (op === 'delete') {
     entry.clear();
     group.currentDn = null;
     memberof.currentDn = null;
     if (dlgEntry.open) dlgEntry.close();
-    history.replaceState(null, '', '#/');
+    history.replaceState(null, '', '#' + lastView);
   }
 });
 
@@ -261,6 +270,59 @@ document.addEventListener('wc-changed', (e) => {
 document.querySelectorAll('.dlg-x').forEach((b) => {
   b.onclick = () => b.closest('dialog').close();
 });
+
+// ---------- пользовательские блоки меню: условие отображения = LDAP-фильтр; хранятся в браузере ----------
+const blocks = () => JSON.parse(localStorage.getItem('blocks') || '[]');
+const saveBlocks = (b) => localStorage.setItem('blocks', JSON.stringify(b));
+const customLists = () => [...layout.querySelectorAll('wc-list.custom')];
+const allLists = () => [users, groups, ...customLists()];
+
+function renderTabs() {
+  tabs.querySelectorAll('a.custom').forEach((a) => a.remove());
+  customLists().forEach((l) => l.remove());
+  for (const b of blocks()) {
+    const a = document.createElement('a'), t = document.createElement('span'), x = document.createElement('span');
+    a.className = 'custom'; a.href = '#/b=' + encodeURIComponent(b.name);
+    t.textContent = b.name; x.className = 'x'; x.title = 'Убрать блок'; x.textContent = '✕';
+    a.append(t, x);
+    a.onclick = (e) => { if (e.target === x) { e.preventDefault(); removeBlock(b.name); } };
+    tabs.insertBefore(a, addTab);
+    const l = document.createElement('wc-list');
+    l.className = 'custom'; l.dataset.name = b.name; l.hidden = true;
+    l.setAttribute('filter', b.filter);
+    layout.append(l);
+    if (me) l.baseDn = me.base_dn;
+  }
+}
+
+function removeBlock(name) {
+  if (!confirm(`Убрать блок «${name}» из меню?`)) return;
+  saveBlocks(blocks().filter((b) => b.name !== name));
+  renderTabs();
+  location.hash = '#/tree';
+}
+
+// условие: тип записи + подстрока имени/описания → LDAP-фильтр (спецсимволы экранируются)
+const ldpEsc = (s) => s.replace(/[*()\\\0]/g, (c) => '\\' + c.charCodeAt(0).toString(16));
+function blockFilter({ type, sub }) {
+  const oc = type ? `(objectClass=${type})` : '';
+  const n = sub ? `(|${['cn', 'ou', 'name', 'sAMAccountName', 'displayName', 'description'].map((k) => `(${k}=*${ldpEsc(sub)}*)`).join('')})` : '';
+  return oc && n ? `(&${oc}${n})` : oc || n || '(objectClass=*)';
+}
+const blockInput = () => ({ name: $('blk-name').value.trim(), type: $('blk-type').value, sub: $('blk-sub').value.trim() });
+const showFilter = () => { $('blk-filter').textContent = blockFilter(blockInput()); };
+
+addTab.onclick = () => { if (!dlgBlock.open) dlgBlock.showModal(); };
+[$('blk-type'), $('blk-sub')].forEach((el) => (el.oninput = showFilter));
+showFilter();
+$('blk-save').onclick = () => {
+  const b = blockInput(), st = $('blk-status');
+  if (!b.name) { st.className = 'pw-status bad'; st.textContent = '✖ укажите название блока'; return; }
+  saveBlocks([...blocks().filter((x) => x.name !== b.name), { name: b.name, filter: blockFilter(b) }]); // то же название → условие заменяется
+  renderTabs();
+  dlgBlock.close();
+  location.hash = '#/b=' + encodeURIComponent(b.name);
+};
 
 // ---------- запуск ----------
 

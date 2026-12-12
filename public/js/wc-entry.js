@@ -1,9 +1,11 @@
-import { api, isAd } from './api.js?v=13';
+import { api, isAd } from './api.js?v=14';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
 // пресет «+ Пользователь» (AD): objectClass и строки атрибутов с готовыми именами — вписать только значения
 export const USER_PRESET = { oc: 'user', attrs: { cn: [''], sAMAccountName: [''], userAccountControl: ['512'], userPrincipalName: [''], sn: [''], givenName: [''], displayName: [''] } };
+// группа AD: objectClass group, groupType -2147483646 = глобальная безопасность (как samba-tool group add)
+export const GROUP_PRESET = { oc: 'group', attrs: { cn: [''], sAMAccountName: [''], groupType: ['-2147483646'], description: [''] } };
 // один и тот же редактор атрибутов: блоки [имя │ значения…][+ ещё значение снизу]
 class WcEntry extends HTMLElement {
   constructor() {

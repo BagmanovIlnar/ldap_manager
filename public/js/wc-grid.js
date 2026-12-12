@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=15';
+import { api, isAd } from './api.js?v=16';
 
 // системные учётные записи: Samba их не удаляет (LDAP 80), пароль в AD меняется только samba-tool (make user-pass)
 const SYSTEM = /^cn=(administrator|guest|krbtgt),/i;

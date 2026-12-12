@@ -1,11 +1,11 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=15';
-import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=15';
-import './wc-login.js?v=15';
-import './wc-grid.js?v=15';
-import './wc-list.js?v=15';
-import './wc-entry.js?v=15';
-import './wc-group.js?v=15';
-import './wc-memberof.js?v=15';
+import { api, getCreds, setCreds, isAd } from './api.js?v=16';
+import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=16';
+import './wc-login.js?v=16';
+import './wc-grid.js?v=16';
+import './wc-list.js?v=16';
+import './wc-entry.js?v=16';
+import './wc-group.js?v=16';
+import './wc-memberof.js?v=16';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
@@ -57,6 +57,7 @@ function applyRoute() {
       entry.dn = dn;
       group.currentDn = dn;
       memberof.currentDn = dn;
+      clearStatus(dlgEntry); // «✓ сохранено» от предыдущей записи не переносится
     }
     // системные учётные записи Samba переименовывает и перемещает без возражений — блокируем, чтобы не сломать домен
     const sys = /^cn=(administrator|guest|krbtgt),/i.test(dn);
@@ -94,6 +95,10 @@ function applyRoute() {
     history.replaceState(null, '', '#' + lastView); // без location.replace: он создаёт отложенную навигацию → гонки
   }
 }));
+
+// статусы в подвале модалок («✓ сохранено», «✖ …») живут один показ: при закрытии — стираются
+const clearStatus = (d) => d.querySelectorAll('.pw-status').forEach((s) => { s.className = 'pw-status'; s.textContent = ''; });
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('close', () => clearStatus(d));
 
 // ---------- экраны ----------
 

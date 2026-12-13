@@ -1,8 +1,13 @@
-import { api, isAd } from './api.js?v=19';
+import { api, isAd } from './api.js?v=20';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
 // пресет «+ Пользователь» (AD): objectClass и строки атрибутов с готовыми именами — вписать только значения
+// что домен AD не даёт менять в существующей записи (проверено на Samba: replace тем же значением → отказ);
+// RDN-атрибут (cn/ou) и objectClass — отдельно
+const AD_READONLY = new Set(['name', 'distinguishedname', 'instancetype', 'samaccounttype', 'usncreated', 'usnchanged', 'whencreated', 'whenchanged']);
+const RO_HINT = 'Только для чтения: домен не даёт менять. Имя записи меняется кнопкой «Имя / папка…», тип записи — только при создании';
+
 export const USER_PRESET = { oc: 'user', attrs: { cn: [''], sAMAccountName: [''], userAccountControl: ['512'], userPrincipalName: [''], sn: [''], givenName: [''], displayName: [''] } };
 // группа AD: objectClass group, groupType -2147483646 = глобальная безопасность (как samba-tool group add)
 export const GROUP_PRESET = { oc: 'group', attrs: { cn: [''], sAMAccountName: [''], groupType: ['-2147483646'], description: [''] } };
@@ -24,6 +29,12 @@ class WcEntry extends HTMLElement {
           border: 1px solid var(--border, #d8dee6); border-radius: 6px; background: var(--bg, #f4f6f8);
         }
         .ablock { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border, #d8dee6); }
+        /* только для чтения: без рамок и полей ввода — как текст, с замком */
+        .ablock.ro input { background: transparent; border-color: transparent; color: var(--muted, #6b7686); padding-left: 0; text-overflow: ellipsis; }
+        .ablock.ro .ak { font-weight: 600; }
+        .ablock.ro .x, .ablock.ro .mini { display: none; }
+        .ablock.ro .avals { border-left-color: transparent; padding-left: 0; }
+        .lock { flex: none; cursor: help; }
         .arow { display: flex; gap: 10px; align-items: flex-start; }
         .ak { width: 170px; flex: none; }
         .avals { flex: 1; display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--border, #d8dee6); }
@@ -80,6 +91,7 @@ class WcEntry extends HTMLElement {
     const body = this.shadowRoot.getElementById('body');
     if (this._mode !== 'edit' || !this._dn) return this.clear();
     body.innerHTML = '<p class="hint">Загрузка…</p>';
+    this._ad = await isAd(); // до рендера: список неизменяемых полей зависит от типа каталога
     try {
       const e = await api('/api/entry?dn=' + encodeURIComponent(this._dn));
       if (gen !== this._gen) return; // пришёл ответ на устаревший запрос
@@ -98,16 +110,27 @@ class WcEntry extends HTMLElement {
     const h = document.createElement('h2');
     h.textContent = e.dn;
     body.append(h);
+    const hint = document.createElement('p');
+    hint.className = 'hint';
+    hint.textContent = '🔒 — только для чтения (домен не даёт менять). Остальные поля редактируются, затем «Сохранить».';
+    body.append(hint);
 
     const blocks = document.createElement('div');
     blocks.className = 'ablocks';
     const rdnAttr = e.dn.split(',')[0].split('=')[0].toLowerCase();
     for (const [k, vals] of Object.entries(e.attrs)) {
       const b = this._ablock(k, [...vals]);
-      // каталог запрещает менять тип записи после создания, а RDN-атрибут (cn в CN=…) — только операцией rename,
-      // которой в редакторе нет: блок только для чтения, иначе гарантированный отказ сервера
-      if (k.toLowerCase() === 'objectclass' || k.toLowerCase() === rdnAttr) {
-        b.title = 'Только для чтения: тип записи задаётся при создании; имя записи меняется операцией переименования';
+      const lk = k.toLowerCase();
+      // каталог запрещает менять тип записи после создания, RDN-атрибут (cn в CN=…) — только операцией rename,
+      // служебные поля AD (whenCreated, objectSid…) — вообще никак: блок только для чтения, иначе гарантированный отказ сервера
+      if (lk === 'objectclass' || lk === rdnAttr || (this._ad && AD_READONLY.has(lk))) {
+        b.classList.add('ro');
+        b.title = lk === rdnAttr ? RO_HINT : lk === 'objectclass' ? 'Только для чтения: тип записи задаётся при создании и не меняется' : 'Только для чтения: служебное поле домена, домен не даёт его менять';
+        const lock = document.createElement('span');
+        lock.className = 'lock';
+        lock.textContent = '🔒';
+        lock.title = b.title;
+        b.querySelector('.arow').prepend(lock);
         for (const x of b.querySelectorAll('input, button')) x.disabled = true;
       }
       blocks.append(b);

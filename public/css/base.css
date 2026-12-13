@@ -5,6 +5,8 @@
   --text: #1c2430;
   --muted: #6b7686;
   --border: #d8dee6;
+  --field: #fff;          /* поле ввода: белое с явной рамкой — видно, что редактируется */
+  --field-border: #9aa4b2;
   --accent: #2563eb;
   --accent-soft: #dfe8ff;
   --danger: #c0392b;
@@ -54,8 +56,9 @@ dialog::backdrop { background: rgba(15, 23, 42, .45); }
 dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
 dialog input, dialog select {
   font: inherit; color: inherit; padding: 8px 10px;
-  border: 1px solid var(--border); border-radius: 6px; background: var(--bg); width: 100%;
+  border: 1px solid var(--field-border); border-radius: 6px; background: var(--field); width: 100%;
 }
+dialog input:focus, dialog select:focus { outline: none; border-color: var(--accent); }
 .pw-row { display: flex; gap: 10px; align-items: center; }
 .pw-save {
   font: inherit; font-weight: 600; cursor: pointer;

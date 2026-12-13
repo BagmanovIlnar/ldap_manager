@@ -1,4 +1,4 @@
-import { api } from './api.js?v=20';
+import { api } from './api.js?v=21';
 
 // управление составом группы (groupOfNames/groupOfUniqueNames → member/uniqueMember,
 // posixGroup → memberUid, AD `group` → member + тип из groupType).
@@ -29,7 +29,7 @@ class WcGroup extends HTMLElement {
         li { display: flex; gap: 8px; align-items: center; padding: 3px 0; }
         .dn { flex: 1; word-break: break-all; }
         .x { background: none; border: 0; cursor: pointer; color: var(--danger, #c0392b); font: inherit; padding: 2px 6px; }
-        input { flex: 1; font: inherit; padding: 7px 9px; border: 1px solid var(--border, #d8dee6); border-radius: 6px; background: var(--bg, #f4f6f8); color: inherit; }
+        input { flex: 1; font: inherit; padding: 7px 9px; border: 1px solid var(--field-border, #9aa4b2); border-radius: 6px; background: var(--field, #fff); color: inherit; }
         button {
           font: inherit; cursor: pointer; border: 1px solid var(--border, #d8dee6);
           border-radius: 6px; padding: 6px 12px; background: var(--panel, #fff); color: inherit;

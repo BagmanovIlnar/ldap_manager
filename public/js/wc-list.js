@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=20';
+import { api, isAd } from './api.js?v=21';
 
 // плоский список записей всего каталога сверху вниз (без раскрытия узлов дерева), поиск по подстроке.
 // kind="users" — пользователи (блокировка, защита системных учёток); kind="groups" — группы (+ Группа);
@@ -27,7 +27,7 @@ class WcList extends HTMLElement {
         :host { display: flex; flex-direction: column; flex: 1; min-width: 0; overflow: auto; background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6); border-radius: 8px; }
         :host([hidden]) { display: none; }
         .bar { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border, #d8dee6); position: sticky; top: 0; background: var(--panel, #fff); z-index: 2; }
-        input { flex: 0 1 320px; font: inherit; padding: 7px 10px; border: 1px solid var(--border, #d8dee6); border-radius: 6px; background: var(--bg, #f4f6f8); color: inherit; }
+        input { flex: 0 1 320px; font: inherit; padding: 7px 10px; border: 1px solid var(--field-border, #9aa4b2); border-radius: 6px; background: var(--field, #fff); color: inherit; }
         table { width: 100%; border-collapse: collapse; }
         th { text-align: left; font-size: 12px; color: var(--muted, #6b7686); padding: 7px 10px; border-bottom: 1px solid var(--border, #d8dee6); position: sticky; top: 53px; background: var(--panel, #fff); z-index: 1; }
         td { padding: 5px 10px; border-bottom: 1px solid var(--bg, #f4f6f8); max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

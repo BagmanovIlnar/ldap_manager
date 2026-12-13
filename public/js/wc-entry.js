@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=20';
+import { api, isAd } from './api.js?v=21';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -26,15 +26,15 @@ class WcEntry extends HTMLElement {
         label { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted, #6b7686); font-size: 13px; }
         input {
           font: inherit; color: inherit; padding: 7px 9px;
-          border: 1px solid var(--border, #d8dee6); border-radius: 6px; background: var(--bg, #f4f6f8);
+          border: 1px solid var(--field-border, #9aa4b2); border-radius: 6px; background: var(--field, #fff);
         }
+        input:focus { outline: none; border-color: var(--accent, #2563eb); }
         .ablock { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border, #d8dee6); }
-        /* только для чтения: без рамок и полей ввода — как текст, с замком */
-        .ablock.ro input { background: transparent; border-color: transparent; color: var(--muted, #6b7686); padding-left: 0; text-overflow: ellipsis; }
+        /* только для чтения: не поле, а простой текст — без рамки и фона */
+        .ablock.ro input { background: none; border-color: transparent; color: inherit; padding-left: 0; text-overflow: ellipsis; cursor: default; }
         .ablock.ro .ak { font-weight: 600; }
         .ablock.ro .x, .ablock.ro .mini { display: none; }
         .ablock.ro .avals { border-left-color: transparent; padding-left: 0; }
-        .lock { flex: none; cursor: help; }
         .arow { display: flex; gap: 10px; align-items: flex-start; }
         .ak { width: 170px; flex: none; }
         .avals { flex: 1; display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--border, #d8dee6); }
@@ -112,7 +112,7 @@ class WcEntry extends HTMLElement {
     body.append(h);
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.textContent = '🔒 — только для чтения (домен не даёт менять). Остальные поля редактируются, затем «Сохранить».';
+    hint.textContent = 'В полях с рамкой текст редактируется (затем «Сохранить»). Простым текстом без поля — то, что домен не даёт менять.';
     body.append(hint);
 
     const blocks = document.createElement('div');
@@ -126,11 +126,6 @@ class WcEntry extends HTMLElement {
       if (lk === 'objectclass' || lk === rdnAttr || (this._ad && AD_READONLY.has(lk))) {
         b.classList.add('ro');
         b.title = lk === rdnAttr ? RO_HINT : lk === 'objectclass' ? 'Только для чтения: тип записи задаётся при создании и не меняется' : 'Только для чтения: служебное поле домена, домен не даёт его менять';
-        const lock = document.createElement('span');
-        lock.className = 'lock';
-        lock.textContent = '🔒';
-        lock.title = b.title;
-        b.querySelector('.arow').prepend(lock);
         for (const x of b.querySelectorAll('input, button')) x.disabled = true;
       }
       blocks.append(b);

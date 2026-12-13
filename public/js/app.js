@@ -1,11 +1,11 @@
-import { api, getCreds, setCreds, isAd } from './api.js?v=18';
-import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=18';
-import './wc-login.js?v=18';
-import './wc-grid.js?v=18';
-import './wc-list.js?v=18';
-import './wc-entry.js?v=18';
-import './wc-group.js?v=18';
-import './wc-memberof.js?v=18';
+import { api, getCreds, setCreds } from './api.js?v=19';
+import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=19';
+import './wc-login.js?v=19';
+import './wc-grid.js?v=19';
+import './wc-list.js?v=19';
+import './wc-entry.js?v=19';
+import './wc-group.js?v=19';
+import './wc-memberof.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
@@ -19,6 +19,9 @@ let gridInit = false; // грид и список пользователей п�
 let pwTarget = null;
 let pendingHash = null; // адрес, запрошенный до входа
 let lastView = '/tree'; // вкладка, к которой возвращаться после закрытия диалога
+
+// системные учётные записи Samba: удаление, блокировка, переименование и смена пароля запрещены
+const SYSTEM = /^cn=(administrator|guest|krbtgt),/i;
 
 // ---------- маршруты: #/login • #/ • #/dn=… • #/create?parent=… • #/password?dn=… ----------
 
@@ -60,7 +63,7 @@ function applyRoute() {
       clearStatus(dlgEntry); // «✓ сохранено» от предыдущей записи не переносится
     }
     // системные учётные записи Samba переименовывает и перемещает без возражений — блокируем, чтобы не сломать домен
-    const sys = /^cn=(administrator|guest|krbtgt),/i.test(dn);
+    const sys = SYSTEM.test(dn);
     $('entry-move').disabled = sys;
     $('entry-move').title = sys ? 'Системная учётная запись: переименование и перемещение запрещены' : 'Переименовать или переместить запись';
     if (!dlgEntry.open) dlgEntry.showModal();
@@ -180,8 +183,14 @@ document.addEventListener('wc-add', (e) => {
     + (d.preset ? '&preset=' + d.preset + (d.preset === 'user' ? '&upn=' + encodeURIComponent(d.upnSuffix) : '') : '');
 });
 
-grid.addEventListener('wc-password', (e) => {
-  location.hash = '#/password?dn=' + encodeURIComponent(e.detail.dn);
+// «Изменить пароль» из контекстного меню дерева и «Пароль…» из карточки записи
+const openPassword = (dn) => { location.hash = '#/password?dn=' + encodeURIComponent(dn); };
+document.addEventListener('wc-password', (e) => openPassword(e.detail.dn));
+$('entry-pass').onclick = () => openPassword(entry._dn);
+// кнопка «Пароль…» — только у пользователей (не у групп и папок) и не у системных учёток
+entry.addEventListener('wc-loaded', (e) => {
+  const oc = (e.detail.attrs.objectClass || []).map((c) => c.toLowerCase());
+  $('entry-pass').hidden = !oc.includes('user') || SYSTEM.test(e.detail.dn);
 });
 
 $('entry-save').onclick = async () => {
@@ -241,13 +250,12 @@ $('move-ok').onclick = async () => {
 $('pw-save').onclick = async () => {
   const st = $('pw-status');
   try {
-    if (await isAd()) throw new Error('AD: пароль меняется samba-tool user setpassword (make user-pass)');
     await api(`/api/password?dn=${encodeURIComponent(pwTarget)}`, {
       method: 'PUT',
       body: JSON.stringify({ password: $('newpw').value }),
     });
     st.className = 'pw-status ok';
-    st.textContent = '✓ пароль изменён';
+    st.textContent = '✓ пароль установлен';
     setTimeout(() => dlgPassword.close(), 400);
   } catch (ex) {
     st.className = 'pw-status bad';

@@ -1,6 +1,6 @@
-import { api, isAd } from './api.js?v=18';
+import { api } from './api.js?v=19';
 
-// системные учётные записи: Samba их не удаляет (LDAP 80), пароль в AD меняется только samba-tool (make user-pass)
+// системные учётные записи: Samba их не удаляет (LDAP 80); пароль и удаление запрещены
 const SYSTEM = /^cn=(administrator|guest|krbtgt),/i;
 
 const lc = (dn) => dn.toLowerCase();
@@ -63,7 +63,6 @@ class WcGrid extends HTMLElement {
   set baseDn(v) {
     this._base = v;
     this._collapsed = new Set();
-    isAd().then((a) => { this._isAd = a; });
     this.reload();
   }
 
@@ -186,8 +185,11 @@ class WcGrid extends HTMLElement {
     this.shadowRoot.getElementById('m-add').textContent =
       rootOnly ? '➕ Добавить' : '➕ Добавить под-запись';
     this.shadowRoot.getElementById('m-edit').style.display = rootOnly ? 'none' : 'block';
-    this.shadowRoot.getElementById('m-pw').style.display = rootOnly || this._isAd ? 'none' : 'block'; // AD: пароль — только make user-pass
-    this.shadowRoot.getElementById('m-del').style.display = rootOnly || SYSTEM.test(dn || '') ? 'none' : 'block';
+    const entry = !rootOnly && !SYSTEM.test(dn || '');
+    // «Изменить пароль» — только у пользователя (у групп, папок и системных учёток его нет)
+    const isUser = [...this._kids.values()].flat().some((e) => lc(e.dn) === lc(dn || '') && (e.attrs.objectClass || []).some((c) => c.toLowerCase() === 'user'));
+    this.shadowRoot.getElementById('m-pw').style.display = entry && isUser ? 'block' : 'none';
+    this.shadowRoot.getElementById('m-del').style.display = entry ? 'block' : 'none';
     m.style.left = Math.min(x, window.innerWidth - 215) + 'px';
     m.style.top = Math.min(y, window.innerHeight - 130) + 'px';
     m.classList.add('open');

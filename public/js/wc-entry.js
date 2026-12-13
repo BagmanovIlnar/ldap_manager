@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=18';
+import { api, isAd } from './api.js?v=19';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -85,6 +85,7 @@ class WcEntry extends HTMLElement {
       if (gen !== this._gen) return; // пришёл ответ на устаревший запрос
       this._orig = e.attrs;
       this._renderEdit(e);
+      this.dispatchEvent(new CustomEvent('wc-loaded', { detail: { dn: e.dn, attrs: e.attrs }, bubbles: true, composed: true }));
     } catch (ex) {
       if (gen !== this._gen) return;
       body.innerHTML = `<p class="err">⚠ ${ex.message}</p>`;
@@ -131,7 +132,7 @@ class WcEntry extends HTMLElement {
       <div class="sect">АТРИБУТЫ</div>
       <div class="ablocks" id="attrRows"></div>
       <div class="bar"><button id="addAttr">+ атрибут</button></div>
-      <label>Пароль (userPassword, опционально)<input id="pw" type="password" autocomplete="new-password"></label>`;
+      <label>Пароль (опционально)<input id="pw" type="password" autocomplete="new-password"></label>`;
     const $ = (id) => this.shadowRoot.getElementById(id);
     this.shadowRoot.querySelector('#attrRows').append(this._ablock('', ['']));
     $('addAttr').onclick = () => this.shadowRoot.getElementById('attrRows').append(this._ablock('', ['']));
@@ -156,10 +157,8 @@ class WcEntry extends HTMLElement {
   async _adPresets() {
     if (!(await isAd())) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
-    // AD: userPassword не становится паролем входа (Samba хранит его plaintext) — поле выключено
-    const pw = $('pw');
-    pw.disabled = true;
-    pw.closest('label').firstChild.textContent = 'Пароль — в AD только samba-tool user setpassword (make user-pass); поле отключено: ';
+    // AD: пароль уходит отдельной операцией (unicodePwd по ldaps), правила домена — в подсказке поля
+    $('pw').placeholder = 'минимум 7 символов, 3 типа из 4: строчные, заглавные, цифры, знаки';
     const bar = document.createElement('div');
     bar.className = 'bar';
     for (const [title, groupType] of [['+ AD-группа (security)', '-2147483646'], ['+ AD-группа (рассылка)', '2']]) {
@@ -275,7 +274,8 @@ class WcEntry extends HTMLElement {
       (attrs[k] ??= []).push(...vals);
     }
     const pw = $('pw').value;
-    if (pw) attrs.userPassword = [pw];
+    const ad = await isAd();
+    if (pw && !ad) attrs.userPassword = [pw]; // AD: пароль — отдельной операцией после создания записи
     try {
       await api('/api/entry', { method: 'POST', body: JSON.stringify({ dn, attrs }) });
     } catch (ex) {
@@ -285,6 +285,13 @@ class WcEntry extends HTMLElement {
     this.dispatchEvent(new CustomEvent('wc-changed', {
       detail: { dn, op: 'create' }, bubbles: true, composed: true,
     }));
+    if (pw && ad) {
+      try {
+        await api('/api/password?dn=' + encodeURIComponent(dn), { method: 'PUT', body: JSON.stringify({ password: pw }) });
+      } catch (ex) {
+        throw Object.assign(new Error('Запись создана, но пароль не установлен: ' + ex.message), { dn });
+      }
+    }
     return dn;
   }
 }

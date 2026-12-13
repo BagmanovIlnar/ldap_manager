@@ -1,4 +1,4 @@
-use crate::ldap::{to_entry, with_ldap};
+use crate::ldap::{to_entry, with_ldap, with_ldap_tls};
 use crate::models::*;
 use axum::extract::{Query, Request, State};
 use axum::http::{
@@ -10,7 +10,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
-use ldap3::{Mod, Scope};
+use ldap3::{Mod, Scope, SearchEntry};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -475,16 +475,52 @@ async fn change_password(
     }
     let target = q.dn;
     let pw = body.password;
-    // ponytail: замена userPassword вместо exop PasswordModify; exop — когда нужен
-    // серверный хэш или проверка старого пароля
-    with_ldap(app.cfg.ldap_url.clone(), &dn, &pass, move |conn| {
-        conn.modify(
-            &target,
-            vec![Mod::Replace("userPassword".into(), HashSet::from([pw]))],
-        )?
-        .success()
-        .map(|_| ())
+    let url = app.cfg.ldap_url.clone();
+    // AD (Samba/Windows) хранит пароль в unicodePwd — UTF-16LE в кавычках — и принимает его
+    // только по шифрованному соединению (ldaps:636); в остальных каталогах — userPassword.
+    // Тип каталога узнаём по rootDSE (vendorName) — так же, как фронтенд
+    let vendor = with_ldap(url.clone(), &dn, &pass, |conn| {
+        let (rs, _) = conn
+            .search("", Scope::Base, "(objectClass=*)", vec!["vendorName"])?
+            .success()?;
+        Ok(rs
+            .into_iter()
+            .next()
+            .and_then(|r| SearchEntry::construct(r).attrs.remove("vendorName"))
+            .map(|v| v.join(" "))
+            .unwrap_or_default())
     })
     .await?;
+    let ad = {
+        let v = vendor.to_lowercase();
+        v.contains("samba") || v.contains("microsoft") || v.contains("active directory")
+    };
+    if ad {
+        let bytes: Vec<u8> = format!("\"{pw}\"")
+            .encode_utf16()
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        with_ldap_tls(url, &dn, &pass, move |conn| {
+            conn.modify(
+                &target,
+                vec![Mod::Replace("unicodePwd".into(), HashSet::from([bytes]))],
+            )?
+            .success()
+            .map(|_| ())
+        })
+        .await?;
+    } else {
+        // ponytail: замена userPassword вместо exop PasswordModify; exop — когда нужен
+        // серверный хэш или проверка старого пароля
+        with_ldap(url, &dn, &pass, move |conn| {
+            conn.modify(
+                &target,
+                vec![Mod::Replace("userPassword".into(), HashSet::from([pw]))],
+            )?
+            .success()
+            .map(|_| ())
+        })
+        .await?;
+    }
     Ok(StatusCode::NO_CONTENT)
 }

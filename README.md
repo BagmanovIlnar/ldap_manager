@@ -43,7 +43,7 @@ Pass-through: HTTP Basic (`DN:пароль`) из запроса использ�
 | PATCH | `/api/entry` | изменить `{dn, ops:[{op, attr, values}]}` |
 | DELETE | `/api/entry?dn=` | удалить запись |
 | POST | `/api/move` | переименовать / переместить `{dn, newrdn, new_parent?}` (LDAP ModifyDN); возвращает `{dn}` — новый DN |
-| PUT | `/api/password?dn=` | `userPassword` = `{password}` |
+| PUT | `/api/password?dn=` | `{password}`: в AD (Samba/Windows) — `unicodePwd` по `ldaps://…:636` (тип каталога — по rootDSE `vendorName`), в остальных каталогах — `userPassword` |
 
 Ошибки LDAP маппятся в HTTP: `noSuchObject→404`, `invalidCredentials→401`,
 `entryAlreadyExists→409`, нарушения схемы→`400`, прочее→`502`. Тело: `{"error": "..."}`.

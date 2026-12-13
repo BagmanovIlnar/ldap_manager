@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=17';
+import { api, isAd } from './api.js?v=16';
 
 // плоский список записей всего каталога сверху вниз (без раскрытия узлов дерева), поиск по подстроке.
 // kind="users" — пользователи (блокировка, защита системных учёток); kind="groups" — группы (+ Группа);
@@ -109,8 +109,6 @@ class WcList extends HTMLElement {
     const name = (e) => this._kind === 'users' ? (a0(e, 'sAMAccountName') || a0(e, 'cn')) : (a0(e, 'cn') || a0(e, 'ou') || a0(e, 'name') || a0(e, 'sAMAccountName') || e.dn.split(',')[0].replace(/^\w+=/, ''));
     const q = this._q;
     const list = this._all
-      // отключённые системные учётки (Guest, krbtgt) — не люди: в «Пользователях» не показываем (в дереве они есть)
-      .filter((e) => this._kind !== 'users' || !(SYSTEM.test(name(e)) && (Number(a0(e, 'userAccountControl') || 0) & UAC_BLOCKED)))
       .filter((e) => !q || Object.values(e.attrs).flat().join(' ').toLowerCase().includes(q))
       .sort((x, y) => name(x).localeCompare(name(y)));
     for (const e of list) {

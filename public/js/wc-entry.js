@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=22';
+import { api, isAd } from './api.js?v=23';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -32,7 +32,9 @@ class WcEntry extends HTMLElement {
         .ablock { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border, #d8dee6); }
         /* только для чтения: то же поле, но с серым фоном (редактируемые — белые) */
         .ablock.ro input { background: var(--bg, #f4f6f8); }
-        .ablock.ro .x, .ablock.ro .mini { display: none; }
+        /* ✕ не показываем, но место держим — ширина поля как у редактируемых */
+        .ablock.ro .x { visibility: hidden; }
+        .ablock.ro .mini { display: none; }
         .arow { display: flex; gap: 10px; align-items: flex-start; }
         .ak { width: 170px; flex: none; }
         .avals { flex: 1; display: grid; gap: 4px; padding-left: 10px; border-left: 2px solid var(--border, #d8dee6); }

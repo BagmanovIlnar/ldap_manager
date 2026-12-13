@@ -1,11 +1,11 @@
-import { api, getCreds, setCreds } from './api.js?v=22';
-import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=22';
-import './wc-login.js?v=22';
-import './wc-grid.js?v=22';
-import './wc-list.js?v=22';
-import './wc-entry.js?v=22';
-import './wc-group.js?v=22';
-import './wc-memberof.js?v=22';
+import { api, getCreds, setCreds } from './api.js?v=23';
+import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=23';
+import './wc-login.js?v=23';
+import './wc-grid.js?v=23';
+import './wc-list.js?v=23';
+import './wc-entry.js?v=23';
+import './wc-group.js?v=23';
+import './wc-memberof.js?v=23';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),

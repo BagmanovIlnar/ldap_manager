@@ -1,57 +1,62 @@
-/* общие переменные и каркас; внутренности компонентов — в их shadow DOM */
+/* общий вид — как в hls_dl: тёмная тема, сайдбар с брендом и меню; внутренности компонентов — в их shadow DOM, цвета берут из этих переменных */
 :root {
-  --bg: #f4f6f8;
-  --panel: #fff;
-  --text: #1c2430;
-  --muted: #6b7686;
-  --border: #d8dee6;
-  --field: #fff;          /* поле ввода: белое с явной рамкой — видно, что редактируется */
-  --field-border: #9aa4b2;
-  --accent: #2563eb;
-  --accent-soft: #dfe8ff;
-  --danger: #c0392b;
-  --ok: #1e8e3e;
+  --bg: #202020;          /* hover-строки, поля «только чтение» */
+  --panel: #121212;       /* фон таблиц = фон страницы: таблица без «коробки» */
+  --text: #eee;
+  --muted: #888;
+  --border: #2a2a2a;
+  --field: #1e1e1e;       /* поле ввода */
+  --field-border: #444;
+  --accent: #7b6cff;
+  --accent-soft: #232135; /* выделенная строка */
+  --danger: #ff7b72;
+  --ok: #3fb950;
 }
 * { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: system-ui, -apple-system, sans-serif;
-  font-size: 14px;
+body { margin: 0; background: var(--panel); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+
+/* каркас: сайдбар слева (бренд, меню; внизу — кто вошёл и «Выйти»), справа — контент */
+#app { display: flex; height: 100vh; }
+#app[hidden] { display: none; }
+aside {
+  width: 210px; flex-shrink: 0; background: #181818; border-right: 1px solid var(--border);
+  padding: 16px 10px; display: flex; flex-direction: column; gap: 4px;
 }
-main { display: flex; flex-direction: column; height: 100vh; }
-header {
-  display: flex; gap: 12px; align-items: center;
-  padding: 10px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+.brand { font-weight: 600; padding: 0 10px 12px; color: var(--accent); }
+#tabs { display: contents; } /* пункты меню — прямые элементы сайдбара */
+#tabs a, #tabs button {
+  display: block; width: 100%; text-align: left; background: transparent; border: 0; color: #ccc;
+  border-radius: 6px; padding: 9px 12px; font: inherit; cursor: pointer; text-decoration: none;
 }
-header h1 { font-size: 16px; margin: 0; }
-#who { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.layout { display: flex; padding: 12px; flex: 1; min-height: 0; }
-wc-grid, wc-list { flex: 1; min-width: 0; }
-#tabs { display: flex; gap: 4px; }
-#tabs a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 6px; }
-#tabs a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+#tabs a:hover, #tabs button:hover { background: #222; }
+#tabs a.on { background: var(--accent); color: #fff; }
 #tabs a .x { margin-left: 6px; opacity: .6; }
-#tabs button { font: inherit; color: var(--muted); background: none; border: 1px dashed var(--border); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+#tabs button { color: #999; }
+#who {
+  margin-top: auto; color: #777; font-size: 12px; padding: 8px 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.out { /* ⏻ Выйти — внизу сайдбара */
+  background: transparent; border: 0; color: #f85149; border-radius: 6px; padding: 9px 12px;
+  font: inherit; cursor: pointer; text-align: left;
+}
+.out:hover { background: #222; }
+main { flex: 1; min-width: 0; padding: 20px 24px; display: flex; }
+.layout { display: flex; flex: 1; min-width: 0; min-height: 0; }
+wc-grid, wc-list { flex: 1; min-width: 0; }
+
+/* модальные окна — как .mbox в hls_dl */
 dialog {
+  --panel: #1b1b1b; --border: #333; /* внутри диалога поверхность чуть светлее страницы */
   border: 1px solid var(--border); border-radius: 10px;
   padding: 0; width: min(720px, 92vw);
   max-height: 88vh;
   display: flex; flex-direction: column;
 }
 dialog:not([open]) { display: none; } /* display:flex перебивает скрытие закрытых диалогов */
-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+dialog::backdrop { background: rgba(0,0,0,.82); }
 .dlg-body { flex: 1; min-height: 0; overflow: auto; padding: 16px 20px; }
-.dlg-foot {
-  flex: none;
-  padding: 12px 20px;
-  background: var(--panel);
-  border-top: 1px solid var(--border);
-}
-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.dlg-foot { flex: none; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--border); }
 .pw-dn { color: var(--muted); word-break: break-all; margin: 0 0 12px; font-size: 13px; }
 dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
 dialog input, dialog select {
@@ -60,16 +65,17 @@ dialog input, dialog select {
 }
 dialog input:focus, dialog select:focus { outline: none; border-color: var(--accent); }
 .pw-row { display: flex; gap: 10px; align-items: center; }
-.pw-save {
-  font: inherit; font-weight: 600; cursor: pointer;
+.pw-save { /* основная кнопка — как button.act в hls_dl */
+  font: inherit; cursor: pointer;
   background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px;
 }
-.pw-save:hover { filter: brightness(1.1); }
-.pw-btn {
+.pw-save:hover { background: #8d7fff; }
+.pw-btn { /* второстепенная — как .ghost в hls_dl */
   font: inherit; cursor: pointer;
-  background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: 8px 16px;
+  background: transparent; color: #ccc; border: 1px solid #666; border-radius: 6px; padding: 8px 16px;
 }
-button:disabled { opacity: .45; cursor: not-allowed; }
+.pw-btn:hover { border-color: #999; color: #fff; }
+button:disabled { opacity: .4; cursor: not-allowed; }
 .pw-status { font-size: 13px; color: var(--muted); }
 .pw-status.ok { color: var(--ok); }
 .pw-status.bad { color: var(--danger); }

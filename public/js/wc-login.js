@@ -3,32 +3,36 @@ class WcLogin extends HTMLElement {
     super();
     this.attachShadow({ mode: 'open' }).innerHTML = `
       <style>
-        :host { display: grid; place-items: center; min-height: 100vh; }
-        :host([hidden]) { display: none; } /* display:grid иначе перебивает hidden */
-        form {
-          background: var(--panel, #fff); border: 1px solid var(--border, #d8dee6);
-          border-radius: 10px; padding: 28px 32px; width: 360px;
-          display: grid; gap: 14px;
+        :host { /* экран входа — как .login в hls_dl */
+          position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+          background: radial-gradient(1100px 500px at 75% -10%, #2a2350, #0c0c0e 70%);
         }
-        h2 { margin: 0 0 4px; font-size: 18px; }
-        label { display: grid; gap: 4px; color: var(--muted, #6b7686); font-size: 13px; }
+        :host([hidden]) { display: none; } /* display:flex иначе перебивает hidden */
+        form { /* карточка — как .lcard */
+          width: 320px; background: #1c1c1e; border: 1px solid #2e2e33;
+          border-radius: 14px; padding: 28px;
+          display: grid; gap: 12px; box-shadow: 0 24px 70px #000c;
+        }
+        .lb { font-size: 20px; font-weight: 700; color: #7b6cff; letter-spacing: .5px; }
+        .lb small { display: block; font-size: 12px; font-weight: 400; color: #777; letter-spacing: 0; }
         input {
-          padding: 8px 10px; border: 1px solid var(--border, #d8dee6);
-          border-radius: 6px; font: inherit; color: inherit; background: var(--bg, #f4f6f8);
+          width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit;
+          background: #1e1e1e; border: 1px solid #444; color: #eee; border-radius: 6px;
         }
-        button {
-          padding: 9px; border: 0; border-radius: 6px; cursor: pointer;
-          background: var(--accent, #2563eb); color: #fff; font: inherit; font-weight: 600;
+        input:focus { outline: 1px solid #7b6cff; }
+        button { /* как button.act */
+          padding: 8px 16px; border: 0; border-radius: 6px; cursor: pointer;
+          background: #7b6cff; color: #fff; font: inherit;
         }
-        button:hover { filter: brightness(1.1); }
-        .err { color: var(--danger, #c0392b); margin: 0; min-height: 1em; font-size: 13px; }
+        button:hover { background: #8d7fff; }
+        .err { color: #f85149; margin: 0; min-height: 18px; font-size: 13px; }
       </style>
       <form>
-        <h2>Вход в LDAP</h2>
-        <label>DN<input name="dn" required placeholder="cn=admin,dc=example,dc=org" autocomplete="username"></label>
-        <label>Пароль<input name="password" type="password" required autocomplete="current-password"></label>
-        <button>Войти</button>
+        <div class="lb">ldap-manager<small>каталог Active Directory</small></div>
+        <input name="dn" required placeholder="Логин: ilnar@home.arpa" autocomplete="username">
+        <input name="password" type="password" required placeholder="Пароль" autocomplete="current-password">
         <p class="err"></p>
+        <button>Войти</button>
       </form>`;
   }
 

@@ -10,7 +10,7 @@ use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD as B64;
-use ldap3::{Mod, Scope, SearchEntry};
+use ldap3::{LdapConn, Mod, Scope, SearchEntry};
 use serde::Serialize;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -305,18 +305,76 @@ async fn create_entry(
         dn: body.dn.clone(),
         attrs: body.attrs.clone(),
     };
-    let attrs: Vec<(String, HashSet<String>)> = body
+    // имена и значения — байтами: иначе в один add не смешать текст с unicodePwd (Vec<u8>)
+    let mut attrs: Vec<(Vec<u8>, HashSet<Vec<u8>>)> = body
         .attrs
         .into_iter()
-        .map(|(k, v)| (k, v.into_iter().collect()))
+        .map(|(k, v)| {
+            (
+                k.into_bytes(),
+                v.into_iter().map(String::into_bytes).collect(),
+            )
+        })
         .collect();
     let new_dn = body.dn;
-    with_ldap(app.cfg.ldap_url.clone(), &dn, &pass, move |conn| {
+    let with_pw = body.password.as_ref().is_some_and(|p| !p.is_empty());
+    let pw = body.password.filter(|p| !p.is_empty());
+    let ad = match &pw {
+        Some(_) => is_ad(app.cfg.ldap_url.clone(), &dn, &pass).await?,
+        None => false,
+    };
+    if let Some(pw) = pw {
+        let (name, value) = if ad {
+            ("unicodePwd", ad_password(&pw))
+        } else {
+            ("userPassword", pw.into_bytes())
+        };
+        attrs.push((name.as_bytes().to_vec(), HashSet::from([value])));
+    }
+    let add = move |conn: &mut LdapConn| {
         conn.add(&new_dn, attrs)?.success()?;
         Ok(())
+    };
+    let res = if ad {
+        // Samba принимает unicodePwd только по шифрованному соединению
+        with_ldap_tls(app.cfg.ldap_url.clone(), &dn, &pass, add).await
+    } else {
+        with_ldap(app.cfg.ldap_url.clone(), &dn, &pass, add).await
+    };
+    // с паролем add падает целиком — говорим прямо, что записи нет (иначе ищут «а куда делся пользователь»)
+    res.map_err(|e| {
+        if with_pw {
+            return ApiError::new(e.status, format!("Запись не создана. {}", e.body.error));
+        }
+        e
+    })?;
+    Ok((StatusCode::CREATED, Json(entry)))
+}
+
+/// AD ли каталог: rootDSE `vendorName` содержит Samba / Microsoft / Active Directory
+async fn is_ad(url: String, dn: &str, pass: &str) -> ApiResult<bool> {
+    let vendor = with_ldap(url, dn, pass, |conn| {
+        let (rs, _) = conn
+            .search("", Scope::Base, "(objectClass=*)", vec!["vendorName"])?
+            .success()?;
+        Ok(rs
+            .into_iter()
+            .next()
+            .and_then(|r| SearchEntry::construct(r).attrs.remove("vendorName"))
+            .map(|v| v.join(" "))
+            .unwrap_or_default())
     })
     .await?;
-    Ok((StatusCode::CREATED, Json(entry)))
+    let v = vendor.to_lowercase();
+    Ok(v.contains("samba") || v.contains("microsoft") || v.contains("active directory"))
+}
+
+/// unicodePwd для AD: UTF-16LE в кавычках (RFC 3062, § 2.4)
+fn ad_password(pw: &str) -> Vec<u8> {
+    format!("\"{pw}\"")
+        .encode_utf16()
+        .flat_map(u16::to_le_bytes)
+        .collect()
 }
 
 #[utoipa::path(
@@ -476,34 +534,14 @@ async fn change_password(
     let target = q.dn;
     let pw = body.password;
     let url = app.cfg.ldap_url.clone();
-    // AD (Samba/Windows) хранит пароль в unicodePwd — UTF-16LE в кавычках — и принимает его
-    // только по шифрованному соединению (ldaps:636); в остальных каталогах — userPassword.
-    // Тип каталога узнаём по rootDSE (vendorName) — так же, как фронтенд
-    let vendor = with_ldap(url.clone(), &dn, &pass, |conn| {
-        let (rs, _) = conn
-            .search("", Scope::Base, "(objectClass=*)", vec!["vendorName"])?
-            .success()?;
-        Ok(rs
-            .into_iter()
-            .next()
-            .and_then(|r| SearchEntry::construct(r).attrs.remove("vendorName"))
-            .map(|v| v.join(" "))
-            .unwrap_or_default())
-    })
-    .await?;
-    let ad = {
-        let v = vendor.to_lowercase();
-        v.contains("samba") || v.contains("microsoft") || v.contains("active directory")
-    };
+    // AD (Samba/Windows) хранит пароль в unicodePwd и принимает его только по шифрованному
+    // соединению (ldaps:636); в остальных каталогах — userPassword.
+    let ad = is_ad(url.clone(), &dn, &pass).await?;
     if ad {
-        let bytes: Vec<u8> = format!("\"{pw}\"")
-            .encode_utf16()
-            .flat_map(u16::to_le_bytes)
-            .collect();
         with_ldap_tls(url, &dn, &pass, move |conn| {
             conn.modify(
                 &target,
-                vec![Mod::Replace("unicodePwd".into(), HashSet::from([bytes]))],
+                vec![Mod::Replace("unicodePwd".into(), HashSet::from([ad_password(&pw)]))],
             )?
             .success()
             .map(|_| ())

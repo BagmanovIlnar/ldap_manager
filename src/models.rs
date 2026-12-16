@@ -16,6 +16,10 @@ pub struct CreateEntry {
     pub dn: String,
     /// атрибут → значения; должен содержать objectClass
     pub attrs: BTreeMap<String, Vec<String>>,
+    /// пароль новой записи — ставится в той же операцией add: AD отклонит слабый, и записи без пароля не останется.
+    /// AD (Samba/Windows) — `unicodePwd` по ldaps, иначе — `userPassword`
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 /// Одна модификация атрибута

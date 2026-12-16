@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=23';
+import { api, isAd } from './api.js?v=24';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -175,7 +175,7 @@ class WcEntry extends HTMLElement {
   async _adPresets() {
     if (!(await isAd())) return;
     const $ = (id) => this.shadowRoot.getElementById(id);
-    // AD: пароль уходит отдельной операцией (unicodePwd по ldaps), правила домена — в подсказке поля
+    // AD: пароль уходит в той же операции add (unicodePwd по ldaps), правила домена — в подсказке поля
     $('pw').placeholder = 'минимум 7 символов, 3 типа из 4: строчные, заглавные, цифры, знаки';
     const bar = document.createElement('div');
     bar.className = 'bar';
@@ -292,10 +292,9 @@ class WcEntry extends HTMLElement {
       (attrs[k] ??= []).push(...vals);
     }
     const pw = $('pw').value;
-    const ad = await isAd();
-    if (pw && !ad) attrs.userPassword = [pw]; // AD: пароль — отдельной операцией после создания записи
+    // пароль — в той же операции add: слабый AD отклонит, и записи без пароля не останется
     try {
-      await api('/api/entry', { method: 'POST', body: JSON.stringify({ dn, attrs }) });
+      await api('/api/entry', { method: 'POST', body: JSON.stringify({ dn, attrs, password: pw || undefined }) });
     } catch (ex) {
       ex.dn = dn; // «already exists» → app покажет существующую запись в списке
       throw ex;
@@ -303,13 +302,6 @@ class WcEntry extends HTMLElement {
     this.dispatchEvent(new CustomEvent('wc-changed', {
       detail: { dn, op: 'create' }, bubbles: true, composed: true,
     }));
-    if (pw && ad) {
-      try {
-        await api('/api/password?dn=' + encodeURIComponent(dn), { method: 'PUT', body: JSON.stringify({ password: pw }) });
-      } catch (ex) {
-        throw Object.assign(new Error('Запись создана, но пароль не установлен: ' + ex.message), { dn });
-      }
-    }
     return dn;
   }
 }

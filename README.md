@@ -39,7 +39,7 @@ Pass-through: HTTP Basic (`DN:пароль`) из запроса использ�
 | GET | `/api/whoami` | проверка bind |
 | GET | `/api/search?base=&scope=sub\|one\|base&filter=&attrs=` | поиск |
 | GET | `/api/entry?dn=` | запись целиком (`*`,`+`) |
-| POST | `/api/entry` | создать `{dn, attrs}` |
+| POST | `/api/entry` | создать `{dn, attrs, password?}`; пароль ставится той же операцией: AD — `unicodePwd` по ldaps, иначе `userPassword`; слабый пароль → запись не создаётся |
 | PATCH | `/api/entry` | изменить `{dn, ops:[{op, attr, values}]}` |
 | DELETE | `/api/entry?dn=` | удалить запись |
 | POST | `/api/move` | переименовать / переместить `{dn, newrdn, new_parent?}` (LDAP ModifyDN); возвращает `{dn}` — новый DN |

@@ -1,6 +1,7 @@
 /* общий вид — как в hls_dl: тёмная тема, сайдбар с брендом и меню; внутренности компонентов — в их shadow DOM, цвета берут из этих переменных */
 :root {
-  --bg: #202020;          /* hover-строки, поля «только чтение» */
+  color-scheme: dark; /* нативные цвета браузера (Canvas, скроллбары, списки) — тёмные */
+  --bg: #262626;          /* hover-строки, поля «только чтение» */
   --panel: #121212;       /* фон таблиц = фон страницы: таблица без «коробки» */
   --text: #eee;
   --muted: #888;
@@ -48,6 +49,7 @@ wc-grid, wc-list { flex: 1; min-width: 0; }
 /* модальные окна — как .mbox в hls_dl */
 dialog {
   --panel: #1b1b1b; --border: #333; /* внутри диалога поверхность чуть светлее страницы */
+  background: var(--panel); color: var(--text); /* иначе UA-стиль диалога: белый Canvas + чёрный CanvasText */
   border: 1px solid var(--border); border-radius: 10px;
   padding: 0; width: min(720px, 92vw);
   max-height: 88vh;
@@ -60,7 +62,7 @@ dialog::backdrop { background: rgba(0,0,0,.82); }
 .pw-dn { color: var(--muted); word-break: break-all; margin: 0 0 12px; font-size: 13px; }
 dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
 dialog input, dialog select {
-  font: inherit; color: inherit; padding: 8px 10px;
+  font: inherit; color: var(--text); padding: 8px 10px;
   border: 1px solid var(--field-border); border-radius: 6px; background: var(--field); width: 100%;
 }
 dialog input:focus, dialog select:focus { outline: none; border-color: var(--accent); }

@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=25';
+import { api, isAd } from './api.js?v=26';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -25,13 +25,13 @@ class WcEntry extends HTMLElement {
         h2 { margin: 0 0 12px; font-size: 15px; word-break: break-all; }
         label { display: grid; gap: 4px; margin-bottom: 10px; color: var(--muted, #6b7686); font-size: 13px; }
         input {
-          font: inherit; color: inherit; padding: 7px 9px;
+          font: inherit; color: var(--text, #111); padding: 7px 9px;
           border: 1px solid var(--field-border, #9aa4b2); border-radius: 6px; background: var(--field, #fff);
         }
         input:focus { outline: none; border-color: var(--accent, #2563eb); }
         .ablock { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border, #d8dee6); }
-        /* только для чтения: то же поле, но с серым фоном (редактируемые — белые) */
-        .ablock.ro input { background: var(--bg, #f4f6f8); }
+        /* только для чтения: то же поле, но светлее и с приглушённым текстом */
+        .ablock.ro input { background: var(--bg, #f4f6f8); color: var(--muted, #6b7686); }
         /* ✕ не показываем, но место держим — ширина поля как у редактируемых */
         .ablock.ro .x { visibility: hidden; }
         .ablock.ro .mini { display: none; }
@@ -112,7 +112,7 @@ class WcEntry extends HTMLElement {
     body.append(h);
     const hint = document.createElement('p');
     hint.className = 'hint';
-    hint.textContent = 'Белое поле — можно редактировать (затем «Сохранить»). Серое поле — менять нельзя: домен не даёт.';
+    hint.textContent = 'Приглушённое поле — только для чтения: домен не даёт менять. Остальные редактируйте, затем «Сохранить».';
     body.append(hint);
 
     const blocks = document.createElement('div');

@@ -1,4 +1,4 @@
-import { api } from './api.js?v=25';
+import { api } from './api.js?v=26';
 
 // системные учётные записи: Samba их не удаляет (LDAP 80); пароль и удаление запрещены
 const SYSTEM = /^cn=(administrator|guest|krbtgt),/i;

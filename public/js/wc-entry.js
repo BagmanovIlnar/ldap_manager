@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=27';
+import { api, isAd } from './api.js?v=28';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 

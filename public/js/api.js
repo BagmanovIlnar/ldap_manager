@@ -33,7 +33,7 @@ export function showError(msg) {
 // btoa не умеет юникод (пароли бывают кириллицей) — кодируем через TextEncoder
 const b64 = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s)));
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, quiet = false } = {}) { // quiet: без модального окна с ошибкой
   const c = getCreds();
   const headers = { 'Content-Type': 'application/json' };
   if (c) headers.Authorization = 'Basic ' + b64(`${c.dn}:${c.password}`);
@@ -46,6 +46,6 @@ export async function api(path, { method = 'GET', body } = {}) {
   // 204 No Content / пустое тело → null (иначе r.json() падает на пустом ответе)
   const text = await r.text();
   const data = text && r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text || null;
-  if (!r.ok) { const msg = (data && data.error) || r.statusText; showError(msg); throw Object.assign(new Error(msg), { status: r.status }); }
+  if (!r.ok) { const msg = (data && data.error) || (typeof data === 'string' && data) || r.statusText; if (!quiet) showError(msg); throw Object.assign(new Error(msg), { status: r.status }); }
   return data;
 }

@@ -11,6 +11,8 @@ ldap3 = { version = "0.12", default-features = false, features = ["sync", "tls-r
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] } # GitHub Releases для «Обновления»
+sha2 = "0.10"
 tower-http = { version = "0.6", features = ["fs"] }
 utoipa = { version = "5", features = ["axum_extras"] }
 utoipa-swagger-ui = { version = "9", features = ["axum"] }

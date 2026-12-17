@@ -1,18 +1,19 @@
-import { api, getCreds, setCreds } from './api.js?v=27';
-import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=27';
-import './wc-login.js?v=27';
-import './wc-grid.js?v=27';
-import './wc-list.js?v=27';
-import './wc-entry.js?v=27';
-import './wc-group.js?v=27';
-import './wc-memberof.js?v=27';
+import { api, getCreds, setCreds } from './api.js?v=28';
+import { USER_PRESET, GROUP_PRESET } from './wc-entry.js?v=28';
+import './wc-login.js?v=28';
+import './wc-grid.js?v=28';
+import './wc-list.js?v=28';
+import './wc-entry.js?v=28';
+import './wc-group.js?v=28';
+import './wc-memberof.js?v=28';
 
 const $ = (id) => document.getElementById(id);
 const login = $('login'), main = $('app'), who = $('who'),
       grid = $('grid'), users = $('users'), groups = $('groups'), tabs = $('tabs'), addTab = $('add-tab'), layout = document.querySelector('.layout'),
       dlgEntry = $('dlg-entry'), dlgCreate = $('dlg-create'),
       dlgPassword = $('dlg-password'), dlgMove = $('dlg-move'), dlgBlock = $('dlg-block'),
-      entry = $('entry'), group = $('group'), memberof = $('memberof'), centry = $('centry');
+      entry = $('entry'), group = $('group'), memberof = $('memberof'), centry = $('centry'),
+      upd = $('upd'), updPanel = $('update'); // «Обновление»: уведомление и панель
 
 let me = null;        // WhoAmI после успешного входа
 let gridInit = false; // грид и список пользователей получают base_dn один раз
@@ -48,7 +49,7 @@ function applyRoute() {
     return;
   }
   showMain();
-  if (path === '/' || path === '/tree' || path === '/users' || path === '/groups' || path.startsWith('/b=')) {
+  if (path === '/' || path === '/tree' || path === '/users' || path === '/groups' || path === '/update' || path.startsWith('/b=')) {
     lastView = path === '/' ? '/tree' : path;
     showView(lastView);
   }
@@ -121,13 +122,14 @@ function showMain() {
     grid.baseDn = me.base_dn;
     gridInit = true;
   }
+  if (!sessionStorage.getItem('ldap_upd')) { sessionStorage.setItem('ldap_upd', '1'); updateCheck(false); } // проверка обновления — раз за заход
 }
 
-// виды (адрес → что показано): /tree — дерево каталога, /users — все пользователи, /groups — все группы, /b=имя — пользовательский блок
+// виды (адрес → что показано): /tree — дерево каталога, /users — все пользователи, /groups — все группы, /update — обновление программы, /b=имя — пользовательский блок
 function showView(path) {
-  const el = path === '/tree' ? grid : path === '/users' ? users : path === '/groups' ? groups
+  const el = path === '/tree' ? grid : path === '/users' ? users : path === '/groups' ? groups : path === '/update' ? updPanel
     : customLists().find((l) => l.dataset.name === decodeURIComponent(path.slice(3))) || grid;
-  for (const x of [users, groups, grid, ...customLists()]) x.hidden = x !== el;
+  for (const x of [users, groups, grid, updPanel, ...customLists()]) x.hidden = x !== el;
   const href = '#' + (el === grid ? '/tree' : path);
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === href));
 }
@@ -165,6 +167,7 @@ login.addEventListener('wc-login', async (e) => {
 
 $('logout').onclick = () => {
   setCreds(null);
+  sessionStorage.removeItem('ldap_upd'); // следующий вход в этой вкладке снова проверит обновление
   me = null;
   gridInit = false;
   location.replace('#/login');
@@ -278,6 +281,63 @@ document.addEventListener('wc-changed', (e) => {
     history.replaceState(null, '', '#' + lastView);
   }
 });
+
+// ---------- обновление программы: последний релиз GitHub (CI собирает бинарник на каждый push в main) ----------
+let ver = {}, rel = null; // установленная сборка и найденный релиз
+// новизна: сборка из CI знает свой коммит (sha) → сравниваем с тегом релиза; docker-сборка без sha → по времени
+const updAvail = () => (ver.sha ? !ver.sha.startsWith(rel.tag) : Date.parse(rel.published_at) / 1000 > (ver.built || 0));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function updateCheck(manual) {
+  const st = $('upd-st');
+  if (manual) st.textContent = 'Проверяю…';
+  const [vr, cr] = await Promise.all([fetch('/api/version').catch(() => null), api('/api/update/check', { quiet: true }).catch((e) => e)]);
+  ver = vr && vr.ok ? await vr.json() : {};
+  if (cr instanceof Error) { st.textContent = cr.status === 403 ? cr.message : 'Не удалось проверить: ' + cr.message; return; }
+  rel = cr.release;
+  if (!rel || !rel.tag) { st.textContent = 'В репозитории нет релизов'; return; }
+  const built = ver.built ? new Date(ver.built * 1000).toLocaleString() : '?';
+  if (!updAvail()) {
+    st.textContent = `Актуальная версия${ver.sha ? ' (' + ver.sha.slice(0, 7) + ')' : ''} — сборка от ${built}`;
+    $('upd-go').hidden = true;
+    upd.hidden = true;
+    return;
+  }
+  const html = `Новая версия: <a href="${esc(rel.page)}" target="_blank" rel="noopener">${esc(rel.tag)}</a>${rel.name ? ' — ' + esc(rel.name) : ''}<small>${rel.published_at ? new Date(rel.published_at).toLocaleString() : ''} · установлена сборка от ${built}</small>`;
+  st.innerHTML = html;
+  $('upd-go').hidden = false;
+  upd.querySelector('.t').innerHTML = html;
+  upd.hidden = false;
+}
+
+async function updateApply() {
+  if (!rel || !confirm('Обновить сейчас? Сервис перезапустится на несколько секунд.')) return;
+  const st = $('upd-st'), go = [$('upd-go'), $('upd-go2')];
+  for (const b of go) b.disabled = true;
+  upd.hidden = false;
+  upd.querySelector('.t').textContent = 'Обновление… сервис перезапустится';
+  st.textContent = 'Скачиваю и устанавливаю…';
+  const r = await api('/api/update/apply', { method: 'POST', quiet: true }).catch((e) => e);
+  if (r instanceof Error) {
+    st.textContent = 'Не получилось: ' + r.message;
+    upd.hidden = true;
+    for (const b of go) b.disabled = false;
+    return;
+  }
+  // ждём перезапуска: снова отвечает уже другая сборка → перезагрузить страницу
+  const built = ver.built, tag = rel.tag, t0 = Date.now();
+  const poll = async () => {
+    const v = await fetch('/api/version').then((x) => x.json()).catch(() => null);
+    if (v && (v.built !== built || (v.sha || '').startsWith(tag))) { location.reload(); return; }
+    if (Date.now() - t0 > 240000) { st.textContent = 'Не дождался перезапуска — смотри docker logs service_ldap_manager'; upd.hidden = true; return; }
+    setTimeout(poll, 3000);
+  };
+  setTimeout(poll, 3000);
+}
+
+$('upd-chk').onclick = () => updateCheck(true);
+$('upd-go').onclick = $('upd-go2').onclick = () => updateApply();
+$('upd-x').onclick = () => (upd.hidden = true);
 
 // ✕ закрывает модалку (Esc работает нативно)
 document.querySelectorAll('.dlg-x').forEach((b) => {

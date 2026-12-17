@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LDAP Manager</title>
-  <link rel="stylesheet" href="css/base.css?v=27">
-  <script type="module" src="js/app.js?v=27"></script>
+  <link rel="stylesheet" href="css/base.css?v=28">
+  <script type="module" src="js/app.js?v=28"></script>
 </head>
 <body>
   <wc-login id="login"></wc-login>
+  <div id="upd" class="upd" hidden><div class="t"></div><button id="upd-go2" class="pw-save">Обновить</button><button id="upd-x" class="upd-x" title="Скрыть">✕</button></div>
   <div id="app" hidden>
     <aside>
       <div class="brand">🗂 LDAP Manager</div>
-      <nav id="tabs"><a href="#/tree" class="on">Дерево</a><a href="#/users">Пользователи</a><a href="#/groups">Группы</a><button id="add-tab" title="Добавить блок с условием отображения">＋ Блок…</button></nav>
+      <nav id="tabs"><a href="#/tree" class="on">Дерево</a><a href="#/users">Пользователи</a><a href="#/groups">Группы</a><a href="#/update">Обновление</a><button id="add-tab" title="Добавить блок с условием отображения">＋ Блок…</button></nav>
       <span id="who" title=""></span>
       <button id="logout" class="out">⏻ Выйти</button>
     </aside>
@@ -21,6 +22,13 @@
         <wc-list id="users" kind="users" hidden></wc-list>
         <wc-list id="groups" kind="groups" hidden></wc-list>
         <wc-grid id="grid" hidden></wc-grid>
+        <section id="update" hidden>
+          <h2>Обновление</h2>
+          <p class="muted">Репозиторий: <a href="https://github.com/BagmanovIlnar/ldap_manager" target="_blank" rel="noopener">BagmanovIlnar/ldap_manager</a></p>
+          <div class="upd-row"><button id="upd-chk" class="pw-btn">Проверить обновления</button><button id="upd-go" class="pw-save" hidden>Обновить</button></div>
+          <p id="upd-st" class="pw-dn"></p>
+          <p class="pw-dn">«Обновить» скачивает последний релиз с GitHub и перезапускает сервис — открытые диалоги закройте. Обновлять программу могут только члены группы «Domain Admins».</p>
+        </section>
       </div>
     </main>
   </div>

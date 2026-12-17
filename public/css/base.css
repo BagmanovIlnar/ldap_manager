@@ -100,3 +100,21 @@ wc-entry, wc-entry-form {
   border: 1px solid var(--border);
   border-radius: 8px;
 }
+
+/* «Обновление»: пункт меню + панель; уведомление о новой версии — справа вверху (на узком экране — снизу) */
+#update { flex: 1; min-width: 0; max-width: 720px; }
+#update h2 { margin: 0 0 10px; font-size: 18px; }
+.muted { color: var(--muted); }
+.upd-row { display: flex; gap: 10px; margin: 14px 0; }
+#update a, .upd a { color: var(--accent); }
+.upd {
+  position: fixed; top: 12px; right: 12px; z-index: 150; max-width: min(460px, calc(100vw - 24px));
+  background: #1b1b1b; border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px;
+  display: flex; gap: 10px; align-items: center; box-shadow: 0 10px 30px #000a;
+}
+.upd[hidden] { display: none; }
+.upd .t { flex: 1; min-width: 0; }
+.upd small, #upd-st small { display: block; color: var(--muted); font-size: 12px; }
+.upd-x { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.upd-x:hover { color: var(--text); }
+@media (max-width: 760px) { .upd { top: auto; bottom: 12px; left: 12px; } }

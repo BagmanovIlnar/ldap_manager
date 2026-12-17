@@ -1,4 +1,4 @@
-import { api, isAd } from './api.js?v=26';
+import { api, isAd } from './api.js?v=27';
 
 // единый редактор записи: режим create (POST {dn, attrs}) и edit (PATCH-diff)
 
@@ -28,6 +28,7 @@ class WcEntry extends HTMLElement {
           font: inherit; color: var(--text, #111); padding: 7px 9px;
           border: 1px solid var(--field-border, #9aa4b2); border-radius: 6px; background: var(--field, #fff);
         }
+        input[readonly] { background: var(--bg, #f4f6f8); color: var(--muted, #6b7686); }
         input:focus { outline: none; border-color: var(--accent, #2563eb); }
         .ablock { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px dashed var(--border, #d8dee6); }
         /* только для чтения: то же поле, но светлее и с приглушённым текстом */
@@ -143,6 +144,7 @@ class WcEntry extends HTMLElement {
   }
 
   _renderCreate(parentDn, preset) {
+    let upnSync; // UPN за логином (нужно и для цепочки cn/DN ниже)
     const body = this.shadowRoot.getElementById('body');
     body.innerHTML = `
       <label>DN*<input id="ndn" placeholder="uid=vasya,ou=people,dc=example,dc=org"></label>
@@ -155,17 +157,30 @@ class WcEntry extends HTMLElement {
     this.shadowRoot.querySelector('#attrRows').append(this._ablock('', ['']));
     $('addAttr').onclick = () => this.shadowRoot.getElementById('attrRows').append(this._ablock('', ['']));
     $('ndn').value = parentDn ? ',' + parentDn : '';
-    $('ndn').focus();
-    $('ndn').setSelectionRange(0, 0);
     if (preset) {
       $('oc').value = preset.oc;
       const r = $('attrRows');
       r.innerHTML = '';
       for (const [k, v] of Object.entries(preset.attrs)) r.append(this._ablock(k, v));
-      // UPN подтягивается за логином: ввёл sAMAccountName → userPrincipalName = логин@домен
       const rowVal = (k) => [...r.querySelectorAll('.ablock')].find((b) => b.querySelector('.ak').value === k)?.querySelector('.av');
-      const sam = rowVal('sAMAccountName'), upn = rowVal('userPrincipalName');
-      if (sam && upn && preset.upnSuffix) sam.oninput = () => { upn.value = sam.value.trim() + preset.upnSuffix; };
+      const sam = rowVal('sAMAccountName'), upn = rowVal('userPrincipalName'), cn = rowVal('cn');
+      // UPN подтягивается за логином: ввёл sAMAccountName → userPrincipalName = логин@домен
+      if (sam && upn && preset.upnSuffix) upnSync = sam.oninput = () => { upn.value = sam.value.trim() + preset.upnSuffix; };
+      if (cn && parentDn) {
+        // с пресетом DN не вводится: CN=<cn>,<родитель> (RDN обязан совпадать с cn — иначе AD: «RDN mismatch»);
+        // cn — за логином. Вводить нужно только логин
+        const ndn = $('ndn');
+        ndn.readOnly = true;
+        ndn.title = 'Собирается из имени: CN=<cn>,' + parentDn;
+        const dn = () => { ndn.value = (cn.value.trim() ? 'CN=' + cn.value.trim() : '') + ',' + parentDn; };
+        cn.oninput = dn;
+        if (sam) { const upn0 = upnSync; sam.oninput = () => { upn0 && upn0(); cn.value = sam.value.trim(); dn(); }; }
+        dn();
+        (sam || cn).focus();
+      }
+    } else {
+      $('ndn').focus();
+      $('ndn').setSelectionRange(0, 0);
     }
     this._adPresets();
   }
@@ -281,9 +296,10 @@ class WcEntry extends HTMLElement {
   async create() {
     if (this._mode !== 'create') throw new Error('форма создания не открыта');
     const $ = (id) => this.shadowRoot.getElementById(id);
-    const dn = $('ndn').value.trim();
+    let dn = $('ndn').value.trim();
     const oc = $('oc').value.split(',').map((s) => s.trim()).filter(Boolean);
     if (!dn || !oc.length) throw new Error('нужны DN и objectClass');
+    if (!dn.split(',')[0].split('=')[1]) throw new Error('в DN не заполнено имя — например CN=vasya');
     const attrs = { objectClass: oc };
     for (const b of this.shadowRoot.querySelectorAll('.ablock')) {
       const k = b.querySelector('.ak').value.trim();
@@ -291,6 +307,9 @@ class WcEntry extends HTMLElement {
       if (!k || !vals.length) continue;
       (attrs[k] ??= []).push(...vals);
     }
+    // RDN в DN обязан совпадать со значением RDN-атрибута (AD: «RDN mismatch») — берём значение атрибута
+    const k = Object.keys(attrs).find((k) => k.toLowerCase() === dn.split('=')[0].toLowerCase());
+    if (k && attrs[k][0]) dn = dn.split('=')[0] + '=' + attrs[k][0] + dn.slice(dn.indexOf(',') < 0 ? dn.length : dn.indexOf(','));
     const pw = $('pw').value;
     // пароль — в той же операции add: слабый AD отклонит, и записи без пароля не останется
     try {

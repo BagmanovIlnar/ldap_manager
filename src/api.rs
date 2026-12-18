@@ -1,3 +1,4 @@
+use crate::assets;
 use crate::ldap::{to_entry, with_ldap, with_ldap_tls};
 use crate::models::*;
 use axum::extract::{Query, Request, State};
@@ -154,9 +155,14 @@ async fn no_cache(req: Request, next: Next) -> Response {
     res
 }
 
+/// интерфейс с диска (debug-сборка или явный PUBLIC_DIR); иначе он внутри бинарника (assets)
+pub fn ui_from_disk() -> bool {
+    cfg!(debug_assertions) || std::env::var_os("PUBLIC_DIR").is_some_and(|v| !v.is_empty())
+}
+
 pub fn build_router(cfg: Config) -> Router {
     let state = Arc::new(App { cfg: cfg.clone() });
-    Router::new()
+    let router = Router::new()
         .merge(SwaggerUi::new("/swagger-ui").url("/api/openapi.json", ApiDoc::openapi()))
         .route("/api/health", get(health))
         .route("/api/whoami", get(whoami))
@@ -173,9 +179,14 @@ pub fn build_router(cfg: Config) -> Router {
         .route("/api/version", get(version))
         .route("/api/update/check", get(update_check))
         .route("/api/update/apply", post(update_apply))
-        .with_state(state)
-        .fallback_service(ServeDir::new(&cfg.public_dir))
-        .layer(middleware::from_fn(no_cache))
+        .with_state(state);
+    // «Обновить» подменяет только бинарник — интерфейс внутри него должен приезжать вместе с ним; с диска — только для разработки
+    let router = if ui_from_disk() {
+        router.fallback_service(ServeDir::new(&cfg.public_dir))
+    } else {
+        router.fallback(assets::serve)
+    };
+    router.layer(middleware::from_fn(no_cache))
 }
 
 // ---------- хендлеры ----------
